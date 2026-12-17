@@ -97,7 +97,14 @@ def audit_archive(path, *, source=False):
     return names
 
 
-def assemble_documents(stage, upload, names, windows_directory, version, head, image, source_root):
+def image_reference(image, by_tag):
+    reference = {"image": image["image_ref"]}
+    if not by_tag:
+        reference["digest"] = image["local_digest"]
+    return reference
+
+
+def assemble_documents(stage, upload, names, windows_directory, version, head, reference, source_root):
     """Build and check both document bundles independently of registry operations."""
     deployment = stage / "deployment"
     deployment.mkdir()
@@ -109,7 +116,7 @@ def assemble_documents(stage, upload, names, windows_directory, version, head, i
     terms.stage(deployment)
     shutil.copyfile(source_root / "docs/alpha-testing.md", deployment / "ALPHA-TESTING.md")
     (deployment / "image.json").write_text(json.dumps({"version": version, "sourceCommit": head,
-        "image": image["image_ref"], "digest": image["local_digest"],
+        **reference,
         "platforms": ["linux/amd64", "linux/arm64"]}, indent=2) + "\n", encoding="utf-8")
     subprocess.run(["docker", "compose", "-f", str(deployment / "docker-compose.yml"),
                     "--env-file", str(deployment / ".env.example"), "config", "--quiet"], check=True)
@@ -126,8 +133,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-checkout", type=Path, default=ROOT,
                         help="Clean application checkout matching the build receipts")
-    parser.add_argument("--local-candidate", action="store_true",
-                        help="Stage local tests under candidate/ without a registry receipt")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--local-candidate", action="store_true",
+                      help="Stage local tests under candidate/ without a registry receipt")
+    mode.add_argument("--image-by-tag", action="store_true",
+                      help="Prepare a version-tagged Compose bundle before the manual Docker build")
     parser.add_argument("--windows-package", required=True, type=Path)
     parser.add_argument("--windows-directory", required=True, type=Path)
     parser.add_argument("--ci-receipt", required=True, type=Path)
@@ -166,7 +176,8 @@ def main():
     image = json.loads(args.image_receipt.read_text(encoding="utf-8-sig"))
     require(image.get("status") == "passed" and image.get("head_sha") == head,
             "Docker receipt must pass on the exact release commit")
-    digest = image_digest(image, args.local_candidate)
+    image_digest(image, args.local_candidate or args.image_by_tag)
+    reference = image_reference(image, args.image_by_tag)
     require(image.get("ci_receipt_sha256") == sha256(args.ci_receipt),
             "Image and release must use the same CI receipt")
     require(image.get("image_ref") == f"vargajoe/ogygia-mail-vault:{version}", "Docker version is not release-pinned")
@@ -211,7 +222,7 @@ def main():
             require(hashlib.sha256(archive.read("Ogygia.exe")).hexdigest() == exe_hash, "Windows ZIP executable differs")
         with tempfile.TemporaryDirectory(dir=output, prefix="stage-") as temporary:
             stage = Path(temporary)
-            assemble_documents(stage, upload, names, args.windows_directory, version, head, image, source_root)
+            assemble_documents(stage, upload, names, args.windows_directory, version, head, reference, source_root)
 
         # Keep both source records available to the owner, outside the
         # public upload allowlist. Publishing application sources is a separate
@@ -250,7 +261,7 @@ def main():
         manifest = {"version": version, "sourceCommit": head, "platforms": template["platforms"],
             "assets": [{"id": key, "title": titles[key], "platform": key if key in {"windows", "deployment"} else "resources",
                         "filename": name, "bytes": (upload / name).stat().st_size, "sha256": sha256(upload / name)} for key, name in names.items()],
-            "docker": {"image": image["image_ref"], "digest": digest}}
+            "docker": reference}
         (output / "release-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         (output / "archive-lists.json").write_text(json.dumps(archive_lists, indent=2) + "\n", encoding="utf-8")
         require({p.name for p in upload.iterdir()} == set(names.values()), "Upload allowlist changed")

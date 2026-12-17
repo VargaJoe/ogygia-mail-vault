@@ -42,8 +42,8 @@
       "title": "Telepítési csomag",
       "platform": "deployment",
       "filename": "Ogygia-0.2.0-alpha.4-deployment.zip",
-      "bytes": 14135,
-      "sha256": "68183f34d8f32e93135ef2982986652007895c8626f92419cf518303eb50110a"
+      "bytes": 14080,
+      "sha256": "c6b25dbaaee6f2fa77f9ed1faace3d9372b4cd4cf822f1e6dbd7bf9f9a2c92b1"
     },
     {
       "id": "notices",
@@ -59,11 +59,10 @@
       "platform": "resources",
       "filename": "SHA256SUMS",
       "bytes": 304,
-      "sha256": "2373683c2591cd721cb00786b43594b8b575d38b651bd07a8955ede88366fcd9"
+      "sha256": "6f32cdf6e8a3167255a2ea1c0b1aed91598460326021cd077aa1283d4bdeecdc"
     }
   ],
   "docker": {
-    "image": "vargajoe/ogygia-mail-vault:0.2.0-alpha.4",
-    "digest": "sha256:1d9954a180bdec6927d93fafe03a93575357b1559e5f51d362d0754c545fa7e6"
+    "image": "vargajoe/ogygia-mail-vault:0.2.0-alpha.4"
   }
 }

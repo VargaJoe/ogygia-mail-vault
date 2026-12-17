@@ -6,6 +6,7 @@ param(
     [string]$Tag,
     [string]$OutputDirectory,
     [switch]$CollectSources,
+    [switch]$IncludeReleaseTag,
     [string]$Python = 'python',
     [switch]$Push
 )
@@ -62,13 +63,32 @@ function Get-RemoteManifest {
     $Result = Invoke-External docker @('buildx', 'imagetools', 'inspect', $Reference, '--format', '{{json .Manifest}}') -Quiet -AllowFailure
     if ($Result.Code -ne 0) {
         # Authentication, connectivity and rate-limit failures must never look like an absent tag.
-        if ($AllowMissing -and $Result.Output -match '(?i)(manifest unknown|no such manifest|manifest.+not found)' -and
+        $MissingRef = '(?m)^(?:ERROR: )?(?:docker\.io/)?' + [regex]::Escape($Reference) + ': not found\s*$'
+        if ($AllowMissing -and ($Result.Output -match '(?i)(manifest unknown|no such manifest|manifest.+not found)' -or
+            $Result.Output -match $MissingRef) -and
             $Result.Output -notmatch '(?i)(unauthorized|denied|forbidden|429|toomanyrequests)') { return $null }
         throw "Could not inspect Docker Hub reference $Reference. See the retained Docker log."
     }
     $Manifest = $Result.Output | ConvertFrom-Json
     if ($Manifest.digest -notmatch '^sha256:[0-9a-f]{64}$') { throw "Registry returned an invalid manifest digest for $Reference." }
     return $Manifest
+}
+
+function Get-MatchingReleaseTag {
+    # Packaging and site updates may follow the application tag on main.
+    $ProjectVersion = (Invoke-External $Python @('-c', 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])') -Quiet).Output.Trim()
+    $Version = $ProjectVersion -creplace 'a(\d+)$', '-alpha.$1' -creplace 'b(\d+)$', '-beta.$1' -creplace 'rc(\d+)$', '-rc.$1'
+    if ($Version -cnotmatch '^\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?$') { return }
+    $Ref = "refs/tags/v$Version"
+    $Ancestor = Invoke-External git @('merge-base', '--is-ancestor', $Ref, $SourceSha) -Quiet -AllowFailure
+    if ($Ancestor.Code -ne 0) { return }
+    $Diff = Invoke-External git @('diff', '--quiet', $Ref, $SourceSha, '--', '.',
+        ':(exclude)website/', ':(exclude)docs/', ':(exclude)tests/', ':(exclude).github/',
+        ':(exclude)scripts/prepare_alpha_release.py', ':(exclude)scripts/publish_docker_image.ps1',
+        ':(exclude)scripts/prepare_website_analytics_fixture.mjs', ':(exclude)scripts/test_website_analytics_browser.py'
+    ) -Quiet -AllowFailure
+    if ($Diff.Code -ne 0) { return }
+    return $Version
 }
 
 function Assert-Platforms {
@@ -251,6 +271,23 @@ finally:
             if ($Published.digest -ne $ExpectedDigest) { throw 'Published channel digest differs from the tested local image.' }
             $Receipt.remote_digest = $Published.digest
             Write-Host "Published and verified: $AliasRef ($($Published.digest))"
+            if ($IncludeReleaseTag -and $Tag -ceq 'latest') {
+                $Version = Get-MatchingReleaseTag
+                if ($Version) {
+                    $Step = 'publish-release-tag'
+                    $ReleaseRef = "${ImageRepository}:$Version"
+                    $Existing = Get-RemoteManifest $ReleaseRef -AllowMissing
+                    if ($Existing) {
+                        Write-Host "Keeping existing release: $ReleaseRef"
+                    } else {
+                        Invoke-External docker @('buildx', 'imagetools', 'create', '--tag', $ReleaseRef, "${ImageRepository}@$ExpectedDigest") | Out-Null
+                        $Release = Get-RemoteManifest $ReleaseRef
+                        if ($Release.digest -ne $ExpectedDigest) { throw 'Release tag differs from the tested image.' }
+                        $Receipt.release_ref = $ReleaseRef
+                        Write-Host "Published and verified: $ReleaseRef ($ExpectedDigest)"
+                    }
+                }
+            }
         }
         else { Write-Host "Built and verified locally: $CandidateRef. With -Push, this source publishes $AliasRef after the same gates." }
         $Receipt.status = 'passed'

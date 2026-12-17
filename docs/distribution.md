@@ -44,7 +44,10 @@ preparing the website in a separate working directory.
    to the preparer with `--local-candidate` and a fresh output under `.build/`.
    The four files in `candidate/` are for verification only. The script keeps
    source archives separate and makes no registry or GitHub changes.
-4. For distribution, run the preparer without `--local-candidate` using the
+4. For a release that precedes the manual Docker build, use `--image-by-tag`
+   with the tested local image and its component sources. Compose uses the
+   version name. The deployment metadata omits the local image digest.
+   For a release with a published image, omit both flags and provide the
    verified registry receipt and matching component sources. Compare the four
    files in `upload/` with the website manifest. If the image digest or package
    bytes differ, regenerate the manifest and test the site again.
@@ -52,6 +55,13 @@ preparing the website in a separate working directory.
    release. Arrange the required component source access described below.
    Verify each download against the signed-out GitHub response before
    deploying the [release site](../website/README.md).
+
+Run **Build and Publish Docker Image** manually on `develop` for `preview`
+and on `main` for `latest`. The main run also creates the version tag if the
+matching Git tag is an ancestor with unchanged application files and the
+registry version is absent. It reuses the tested multi-platform image.
+Check the workflow's component inventory against the published sources and
+provide any additional sources required by the actual build.
 
 ## Before distribution
 
