@@ -59,7 +59,8 @@ preparing the website in a separate working directory.
 Run **Build and Publish Docker Image** manually on `develop` for `preview`
 and on `main` for `latest`. The main run also creates the version tag if the
 matching Git tag is an ancestor with unchanged application files and the
-registry version is absent. It reuses the tested multi-platform image.
+registry version is absent. It reuses the multi-platform image built for
+`latest`. Run the [local checks](local-ci-and-docker.md) before committing.
 Check the workflow's component inventory against the published sources and
 provide any additional sources required by the actual build.
 
