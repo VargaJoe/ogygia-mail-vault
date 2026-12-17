@@ -1,0 +1,6 @@
+-r requirements.txt
+
+# GTK/GI/WebKit come from the maintained Linux distribution packages.
+pywebview==6.2.1
+pyinstaller==6.21.0
+SecretStorage>=3.3,<4

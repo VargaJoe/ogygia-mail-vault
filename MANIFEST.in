@@ -1,0 +1,4 @@
+include build.py
+include package.json package-lock.json tailwind.config.js
+include scripts/normalize_styles.mjs scripts/sync_frontend_assets.mjs
+include requirements.txt

@@ -1,0 +1,12 @@
+# Preserve upstream license bytes and their recorded integrity hashes.
+packaging/licenses/** -text whitespace=-blank-at-eol
+packaging/licenses/android/** -text whitespace=-blank-at-eol,-blank-at-eof
+
+# Static runtime/source text has byte parity across checkout and packages.
+ogygia/static/** text=auto eol=lf
+# Keep vendored originals byte-for-byte, including their license notices.
+ogygia/static/vendor/fontawesome/** -text
+
+# Shared consent runtime must stay byte-identical across participating sites.
+/website/consent.js text eol=lf
+/deployment/redeploy.sh text eol=lf

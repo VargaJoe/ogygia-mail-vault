@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <title>Ogygia</title>
+  <defs>
+    <clipPath id="ribbon"><use href="#ogygia-ring"/></clipPath>
+  </defs>
+  <path id="ogygia-ring" data-brand-part="ring" fill="#3366FF" fill-rule="evenodd" d="M192 16H320C417 16 496 95 496 192V320C496 417 417 496 320 496H192C95 496 16 417 16 320V192C16 95 95 16 192 16ZM168 164C146 164 128 182 128 204V330C128 369 159 400 198 400H314C353 400 384 369 384 330V204C384 182 366 164 344 164H168Z"/>
+  <g clip-path="url(#ribbon)">
+    <path data-brand-part="fold" fill="#5C8CFF" d="M192 16H320C417 16 496 95 496 192V308L344 164Z"/>
+    <path data-brand-part="fold" fill="#2353DB" d="M16 320L128 204V276Z"/>
+  </g>
+  <path data-brand-part="flap" fill="#3366FF" d="M144 220H368L272 312Q256 328 240 312Z"/>
+</svg>

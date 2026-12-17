@@ -1,0 +1,22 @@
+.site-footer #analytics-preferences { text-decoration: underline; }
+.analytics-consent {
+  position: fixed; z-index: 100; inset: auto 1rem 1rem; max-width: 48rem;
+  margin-inline: auto; padding: 1.25rem; color: var(--text); background: var(--surface);
+  border: 1px solid var(--muted); border-radius: 1rem; box-shadow: 0 8px 40px #0009;
+  font: 400 1rem/1.5 "Segoe UI", Arial, sans-serif; text-align: left;
+  max-height: calc(100dvh - 2rem); overflow-y: auto;
+}
+.analytics-consent h2 { margin: 0 0 .5rem; font-size: 1.1rem; color: inherit; }
+.analytics-consent p { margin: 0 0 1rem; }
+.analytics-consent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.analytics-consent button {
+  flex: 1 1 8rem; min-height: 44px; padding: .65rem 1rem; border: 1px solid var(--muted);
+  border-radius: .5rem; background: var(--page); color: var(--text); font: inherit;
+}
+.analytics-consent button:hover { background: var(--line); }
+.analytics-consent button[aria-pressed="true"] { border-color: var(--blue-light); background: var(--line); }
+.analytics-consent a { padding: .65rem .25rem; color: var(--blue-light); text-decoration: underline; }
+@media (max-width: 480px) {
+  .analytics-consent { inset-inline: .5rem; bottom: .5rem; padding: 1rem; }
+  .analytics-consent a { flex-basis: 100%; text-align: center; }
+}

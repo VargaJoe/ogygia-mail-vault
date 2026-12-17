@@ -1,0 +1,40 @@
+name: Workspace regression gates
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ogygia-manual-builds
+  cancel-in-progress: false
+
+jobs:
+  workspace-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          clean: true
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run regression gates
+        run: |
+          ./scripts/check_local_ci.ps1 -OutputDirectory ".build/actions-ci-${{ github.run_id }}-${{ github.run_attempt }}"
+      - name: Retain regression logs and receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ogygia-ci-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .build/actions-ci-${{ github.run_id }}-${{ github.run_attempt }}/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: warn

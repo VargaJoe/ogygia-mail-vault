@@ -1,0 +1,98 @@
+# Version control
+.git
+.gitignore
+
+# Python artifacts
+__pycache__
+*.py[cod]
+*.egg-info
+dist
+build
+*.egg
+
+# Virtual environments
+venv
+.venv
+env
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# Environment / secrets
+.env
+*.cbox.keys
+*.cbox.tmp
+*.cbox-wal
+*.cbox-shm
+.ogygia-transfers/
+**/.ogygia-transfers/
+.ogygia-service/
+**/.ogygia-service/
+
+# Vault data
+vaults/
+*.cbox
+
+# Local test/build artifacts and dependency trees
+.build/
+artifacts/
+test-results/
+node_modules/
+android/.gradle/
+android/build/
+android/app/build/
+mobile/dist/
+mobile/www/
+
+# CI / deployment
+.github
+deployment
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Documentation
+docs
+README.md
+
+# PyInstaller
+ogygia.spec
+
+# Docker (avoid recursive context)
+docker-compose*.yml
+Dockerfile
+.dockerignore
+ogygia/static/index.html
+ogygia/static/terms.txt
+**/*.keystore
+**/*.jks
+**/.env.*
+**/local.properties
+
+# Local data, signing material and build output
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.kdbx
+**/*.cbox*
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+**/*.mbox
+**/*.eml
+**/local_access.txt
+**/owner-private.json
+**/smtp-client-private.json
+**/*.zip
+**/*.tar.gz
+**/*.bundle
+**/*.apk
+**/*.aab
+**/*.log
+**/*.bak
+**/*.dump

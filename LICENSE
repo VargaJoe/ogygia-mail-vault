@@ -1,0 +1,102 @@
+Ogygia Mail Vault Code License 2.0
+
+Copyright (c) 2026 VargaJoe
+SPDX-License-Identifier: LicenseRef-Ogygia-Mail-Vault-2.0
+
+1. Scope
+
+This license covers original Ogygia Mail Vault code supplied under these
+terms, including the mail vault, sync and capture services, browser and
+desktop interfaces, Android client, website, deployment and build tools.
+
+"Code" includes that code in source or compiled form, in whole or in part,
+and any modifications or adaptations of it.
+
+This license does not grant rights to separately licensed material,
+including artwork, logos, icons, documentation, fonts, media, dependencies
+and third-party code. See Ogygia-artwork.txt and THIRD_PARTY_NOTICES.md
+where supplied. No trademark rights are granted. This license grants no
+rights to messages, attachments, vault contents or other user data.
+
+2. Noncommercial permission
+
+Subject to the conditions below, each rights holder grants you a worldwide,
+non-exclusive, royalty-free license to use, run, study, copy, modify and
+distribute the Code solely for noncommercial purposes. You may keep
+modifications private if you do not distribute them. Section 3 applies
+even if you distribute nothing and nobody receives a copy of the Code.
+
+VargaJoe reserves all commercial rights in the Code owned by VargaJoe.
+Any commercial use of that Code requires separate prior written permission
+from VargaJoe. You must also obtain any rights needed from other rights
+holders. This license neither transfers ownership of contributions nor
+restricts a rights holder's exercise of their own rights.
+
+3. Commercial use and compensation
+
+You must not exercise any permission under this license for direct or
+indirect commercial advantage, financial gain or other compensation for
+yourself or anyone else. This applies to the Code, any part of it and any
+application built from it, whether original or modified. It includes use
+by or on behalf of a business in its internal operations, including to
+reduce costs, and use in a trade, profession or other paid work.
+
+You may distribute the Code only free of charge. You must not sell it,
+license it for a fee, or request or require payment for obtaining, using,
+accessing or receiving the Code or an application built from it. This
+applies equally to original and modified versions, source and binaries.
+You may not circumvent this rule through a paid download, subscription,
+unlock, mandatory donation or paid bundle that includes the Code.
+
+In particular, you must not use, copy, modify, run or distribute the Code:
+
+- To provide or operate a commercial product or service, including hosted
+  or managed access, mail archiving, a hosted API or software as a service.
+- To perform paid work involving the Code, including development, hosting,
+  installation, configuration, integration, migration, maintenance,
+  support, consulting or training.
+- To generate revenue or attract business through advertising, sponsorship,
+  affiliate links, commercial tracking, sales of data, lead generation,
+  paid upgrades or the promotion of other products or services.
+
+These restrictions also apply if access is free, payment is voluntary,
+compensation is in kind, another person collects it, or a related product
+or service is billed separately. Giving away the Code or sharing its
+source does not authorize commercial use.
+
+4. Distribution and source sharing
+
+When you give others a copy of the Code, including a compiled application
+or code delivered to a browser, you must meet all of the following terms.
+
+- Include this license and preserve the applicable copyright and attribution
+  notices. Identify any changes you made.
+- Provide every recipient with the complete corresponding source of the
+  Code you distribute, including all your modifications, free of charge
+  under this same license. Include it with the copy or provide a clear
+  link to a working, free download of that exact source when you distribute
+  the copy. Keep the link available for as long as you distribute the copy.
+- Provide source in the form preferred for editing, including the build
+  scripts, dependency information and instructions needed to build your
+  version. You need not disclose personal data, passwords, signing keys or
+  independently developed and separately distributed tools.
+- Do not impose additional conditions that prevent recipients from
+  exercising the rights granted by this license.
+
+Distributing unmodified source with this license satisfies the source
+delivery requirement for that source. Providing the original source alone
+does not satisfy it for a modified version.
+
+5. Rights under law
+
+Nothing in this license limits rights that applicable law does not allow
+the parties to exclude, including any such rights concerning backup,
+observation, testing or interoperability. This license does not govern
+independently created software that does not incorporate the Code.
+
+6. Warranty and liability
+
+To the extent permitted by applicable law, the Code is provided as is,
+without warranties of any kind. The rights holders and contributors accept
+no liability for damages arising from the use or distribution of the Code.
+Nothing here limits rights or remedies that applicable law makes mandatory.

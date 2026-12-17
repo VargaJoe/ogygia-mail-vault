@@ -1,0 +1,531 @@
+{
+  "format_version": 1,
+  "licenses": [
+    {
+      "file": "SQLCipher-4.12.0-LICENSE.txt",
+      "sha256": "2a2826f6acf46fa650730cf42cbb22a642be33a7ef119c9c4f4bf6daf3bef48e",
+      "source": "https://raw.githubusercontent.com/sqlcipher/sqlcipher/v4.12.0/LICENSE.txt",
+      "component": "SQLCipher",
+      "version": "4.12.0"
+    },
+    {
+      "file": "SQLite-LICENSE.md",
+      "sha256": "595e823c2ada6c839679e693bee1f4d7f88e2d34ac99a913ae41e3d43fb10c7d",
+      "source": "https://raw.githubusercontent.com/sqlcipher/sqlcipher/v4.12.0/SQLITE_LICENSE.md",
+      "component": "SQLite (within SQLCipher)",
+      "version": "4.12.0"
+    },
+    {
+      "file": "OpenSSL-3.6.0-LICENSE.txt",
+      "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+      "source": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.6.0/LICENSE.txt",
+      "component": "OpenSSL (SQLCipher wheel)",
+      "version": "3.6.0"
+    },
+    {
+      "file": "OpenSSL-3.0.11-LICENSE.txt",
+      "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+      "source": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.0.11/LICENSE.txt",
+      "component": "OpenSSL (CPython Windows)",
+      "version": "3.0.11"
+    },
+    {
+      "file": "CPython-3.12.1-license.rst",
+      "sha256": "127cdab813c8caaaeb307b278892e82f4cd3427995663b5366c1bb53984a9055",
+      "source": "https://raw.githubusercontent.com/python/cpython/v3.12.1/Doc/license.rst",
+      "component": "CPython supplementary third-party notices",
+      "version": "3.12.1"
+    },
+    {
+      "file": "proxy_tools-0.1.0-LICENSE.txt",
+      "sha256": "a428fb8a2e762af3eb0a6edbbb88e9b42ccfee80fd9b423958bcacf9b9abbfe4",
+      "source": "https://raw.githubusercontent.com/jtushman/proxy_tools/ccd35a569b95bec271a59890780c7821756c548a/LICENSE.txt",
+      "component": "proxy_tools",
+      "version": "0.1.0"
+    },
+    {
+      "file": "MPL-2.0.txt",
+      "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
+      "source": "https://www.mozilla.org/media/MPL/2.0/index.815ca599c9df.txt",
+      "component": "Mozilla Public License",
+      "version": "2.0"
+    },
+    {
+      "file": "Outfit-OFL.txt",
+      "sha256": "612e5b5159ea1e1f1642d8954ad42070901ae34f590d88ba2d9cedde302ca78b",
+      "source": "https://github.com/google/fonts/tree/main/ofl/outfit",
+      "component": "Outfit (source font; outlined wordmark)",
+      "version": "Google Fonts source recorded in docs/branding"
+    },
+    {
+      "file": "TailwindCSS-LICENSE.txt",
+      "sha256": "60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985",
+      "source": "https://github.com/tailwindlabs/tailwindcss/blob/v4.3.3/LICENSE",
+      "component": "Tailwind CSS",
+      "version": "4.3.3"
+    },
+    {
+      "file": "WebView2-1.0.3856.49-LICENSE.txt",
+      "sha256": "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55",
+      "source": "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3856.49/microsoft.web.webview2.1.0.3856.49.nupkg!/LICENSE.txt",
+      "component": "WebView2",
+      "version": "1.0.3856.49"
+    },
+    {
+      "file": "WebView2-1.0.3856.49-NOTICE.txt",
+      "sha256": "106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90",
+      "source": "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3856.49/microsoft.web.webview2.1.0.3856.49.nupkg!/NOTICE.txt",
+      "component": "WebView2",
+      "version": "1.0.3856.49"
+    },
+    {
+      "file": "NETStandard-2.0.1-LICENSE.TXT",
+      "sha256": "fc95de1436a321aadbfafd21f8a8506a2f4678bfc003bd806d6b59d3088efadc",
+      "source": "https://api.nuget.org/v3-flatcontainer/netstandard.library/2.0.1/netstandard.library.2.0.1.nupkg!/LICENSE.TXT",
+      "component": "NETStandard",
+      "version": "2.0.1"
+    },
+    {
+      "file": "NETStandard-2.0.1-THIRD-PARTY-NOTICES.TXT",
+      "sha256": "0684b2349427ee28e392ae8914645832e59731dba8a38a984f72b3fb8769c76b",
+      "source": "https://api.nuget.org/v3-flatcontainer/netstandard.library/2.0.1/netstandard.library.2.0.1.nupkg!/THIRD-PARTY-NOTICES.TXT",
+      "component": "NETStandard",
+      "version": "2.0.1"
+    }
+  ],
+  "windows_binary_coverage": {
+    "WebView2": {
+      "version": "1.0.3856.49",
+      "source": "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3856.49/microsoft.web.webview2.1.0.3856.49.nupkg",
+      "files": {
+        "webview/lib/Microsoft.Web.WebView2.Core.dll": {
+          "sha256": "8219a3135436c147f8eb02fb831e99596103eebc18b6d7b794ca93f4c67018a2",
+          "upstream_file": "lib/net462/Microsoft.Web.WebView2.Core.dll"
+        },
+        "webview/lib/Microsoft.Web.WebView2.WinForms.dll": {
+          "sha256": "c48f8d729dc531288d2c53a6241effe7922ed1b947850b2442008a945c098c48",
+          "upstream_file": "lib/net462/Microsoft.Web.WebView2.WinForms.dll"
+        },
+        "webview/lib/runtimes/win-arm64/native/WebView2Loader.dll": {
+          "sha256": "0937030efc718f3da77c5e0978fb5046e381d0bb7b01acaad31a535a1b588a33",
+          "upstream_file": "build/native/arm64/WebView2Loader.dll"
+        },
+        "webview/lib/runtimes/win-x64/native/WebView2Loader.dll": {
+          "sha256": "eb5335edeaa6f2122c044e82aab2351dc8c9b4e0fe5e578c71922fb61be285e7",
+          "upstream_file": "build/native/x64/WebView2Loader.dll"
+        },
+        "webview/lib/runtimes/win-x86/native/WebView2Loader.dll": {
+          "sha256": "04814b2c59314c6452d61b821a4a3a5c5f8e8577b55b985f6a7a4b59f8907ec5",
+          "upstream_file": "build/native/x86/WebView2Loader.dll"
+        }
+      }
+    },
+    "NETStandard": {
+      "version": "2.0.1",
+      "source": "https://api.nuget.org/v3-flatcontainer/netstandard.library/2.0.1/netstandard.library.2.0.1.nupkg",
+      "files": {
+        "pythonnet/runtime/Microsoft.Win32.Primitives.dll": {
+          "sha256": "5eaa2e82a26b0b302280d08f54dc9da25165dd0e286be52440a271285d63f695",
+          "upstream_file": "build/netstandard2.0/ref/Microsoft.Win32.Primitives.dll"
+        },
+        "pythonnet/runtime/System.AppContext.dll": {
+          "sha256": "9dc115ac4aadd6a94d87c7a8a3f61803cc25a3d73501d7534867df6b0d8a0d39",
+          "upstream_file": "build/netstandard2.0/ref/System.AppContext.dll"
+        },
+        "pythonnet/runtime/System.Collections.Concurrent.dll": {
+          "sha256": "cc62f3b867d50083c2932061f20662c698d2e1a741c4d2f9df1fd2d435e3ef3c",
+          "upstream_file": "build/netstandard2.0/ref/System.Collections.Concurrent.dll"
+        },
+        "pythonnet/runtime/System.Collections.dll": {
+          "sha256": "c2250e9e51b44d8ab8c5b892592766925f6580ee00b95026621d0afb037c2707",
+          "upstream_file": "build/netstandard2.0/ref/System.Collections.dll"
+        },
+        "pythonnet/runtime/System.Collections.NonGeneric.dll": {
+          "sha256": "529943c0cdf24f57e94bf03fac5f40b94a638625027a02df79e1e8cb5d9bc696",
+          "upstream_file": "build/netstandard2.0/ref/System.Collections.NonGeneric.dll"
+        },
+        "pythonnet/runtime/System.Collections.Specialized.dll": {
+          "sha256": "938da38561da54793944e95e94b6e11cf83aacd667487297d428fbce1c06dc9c",
+          "upstream_file": "build/netstandard2.0/ref/System.Collections.Specialized.dll"
+        },
+        "pythonnet/runtime/System.ComponentModel.dll": {
+          "sha256": "5e61d755616cb10524f5f31e9b70c65a7fff8e30e25ce711ac8b354d657ab479",
+          "upstream_file": "build/netstandard2.0/ref/System.ComponentModel.dll"
+        },
+        "pythonnet/runtime/System.ComponentModel.EventBasedAsync.dll": {
+          "sha256": "22108e32e0b6e42f5f52a4cb17b9b6fa3dfd547ecd9eef9c67226dbec54d23e5",
+          "upstream_file": "build/netstandard2.0/ref/System.ComponentModel.EventBasedAsync.dll"
+        },
+        "pythonnet/runtime/System.ComponentModel.Primitives.dll": {
+          "sha256": "bfcd867f71c887429dfe008d7ec5d1853d15b3932d4ce8991694293477b5be37",
+          "upstream_file": "build/netstandard2.0/ref/System.ComponentModel.Primitives.dll"
+        },
+        "pythonnet/runtime/System.ComponentModel.TypeConverter.dll": {
+          "sha256": "0dbb92ecd5dfa7fc258bc6deed4cecf1b37f895457fd06976496926abdb317bb",
+          "upstream_file": "build/netstandard2.0/ref/System.ComponentModel.TypeConverter.dll"
+        },
+        "pythonnet/runtime/System.Console.dll": {
+          "sha256": "b537313413f80105f143cc144feeae2ac93f44747727de309a71d57d2650034a",
+          "upstream_file": "build/netstandard2.0/ref/System.Console.dll"
+        },
+        "pythonnet/runtime/System.Diagnostics.Contracts.dll": {
+          "sha256": "9c4ae61e0e8365762efe3d34c5595029f2c12e0079e6070720e2cef0882c84e5",
+          "upstream_file": "build/netstandard2.0/ref/System.Diagnostics.Contracts.dll"
+        },
+        "pythonnet/runtime/System.Diagnostics.Debug.dll": {
+          "sha256": "55a30d92d163cf1807bea6dc13b4c13e70aebbb034dc77eaef4f4394730dcd8e",
+          "upstream_file": "build/netstandard2.0/ref/System.Diagnostics.Debug.dll"
+        },
+        "pythonnet/runtime/System.Diagnostics.FileVersionInfo.dll": {
+          "sha256": "7c25a74772e135257235640a0264ddc05235e14f3627896cfe735e9955155f83",
+          "upstream_file": "build/netstandard2.0/ref/System.Diagnostics.FileVersionInfo.dll"
+        },
+        "pythonnet/runtime/System.Diagnostics.Process.dll": {
+          "sha256": "28b165cddb82a2507114394ae398995ef8a50c549214f8678aa66054f6927754",
+          "upstream_file": "build/netstandard2.0/ref/System.Diagnostics.Process.dll"
+        },
+        "pythonnet/runtime/System.Diagnostics.TextWriterTraceListener.dll": {
+          "sha256": "63eab38ee9f4dcd686c8e6a4f01e1e2a9bb91e52b20ab4dde0c28061e9261860",
+          "upstream_file": "build/netstandard2.0/ref/System.Diagnostics.TextWriterTraceListener.dll"
+        },
+        "pythonnet/runtime/System.Diagnostics.Tools.dll": {
+          "sha256": "260c6250ef9b57dca99b4cecc533f9a34857b5a32b5351202f776163841200aa",
+          "upstream_file": "build/netstandard2.0/ref/System.Diagnostics.Tools.dll"
+        },
+        "pythonnet/runtime/System.Diagnostics.TraceSource.dll": {
+          "sha256": "c81a57d0634c462a6cf49844059e9b170f650ccdf0789519ffd4ae7d28e2718d",
+          "upstream_file": "build/netstandard2.0/ref/System.Diagnostics.TraceSource.dll"
+        },
+        "pythonnet/runtime/System.Drawing.Primitives.dll": {
+          "sha256": "2805a18724a24034ad6acb315dac516e479cecc5f3753204052657e560932d5d",
+          "upstream_file": "build/netstandard2.0/ref/System.Drawing.Primitives.dll"
+        },
+        "pythonnet/runtime/System.Dynamic.Runtime.dll": {
+          "sha256": "f600acc811720183c639cebe5618baf9c8135b85b9cbdc0758bc9b2dcc6dd7a9",
+          "upstream_file": "build/netstandard2.0/ref/System.Dynamic.Runtime.dll"
+        },
+        "pythonnet/runtime/System.Globalization.Calendars.dll": {
+          "sha256": "b56ffb65b842daae13f3020b0b04646db92f89801d2a2f89087d145a996d43f7",
+          "upstream_file": "build/netstandard2.0/ref/System.Globalization.Calendars.dll"
+        },
+        "pythonnet/runtime/System.Globalization.dll": {
+          "sha256": "56bd0c02c734abf4d7fd1ef2e8b6a9e4bf5e4bab4e606cd1023d63b02852fa61",
+          "upstream_file": "build/netstandard2.0/ref/System.Globalization.dll"
+        },
+        "pythonnet/runtime/System.IO.Compression.ZipFile.dll": {
+          "sha256": "7720ee13405ea8a3c204703a181e67dc6d66835e9df263c09d04d8b48b41eb26",
+          "upstream_file": "build/netstandard2.0/ref/System.IO.Compression.ZipFile.dll"
+        },
+        "pythonnet/runtime/System.IO.dll": {
+          "sha256": "c191a43029edd4eb8eee003356f1fe79aa45071c25433a7a3589590e9089eed9",
+          "upstream_file": "build/netstandard2.0/ref/System.IO.dll"
+        },
+        "pythonnet/runtime/System.IO.FileSystem.dll": {
+          "sha256": "9a4595dbb128e2d8f373b3ac45478e7131f4d181b50ec821ec8cb88bd46bd5b8",
+          "upstream_file": "build/netstandard2.0/ref/System.IO.FileSystem.dll"
+        },
+        "pythonnet/runtime/System.IO.FileSystem.DriveInfo.dll": {
+          "sha256": "984575c44cab17d46587af6cc8c22c409b79bec280fd771e6af93a0a0c20e5b0",
+          "upstream_file": "build/netstandard2.0/ref/System.IO.FileSystem.DriveInfo.dll"
+        },
+        "pythonnet/runtime/System.IO.FileSystem.Primitives.dll": {
+          "sha256": "5c84dd40d67c0e59906511d2b09da8e28c454b5979eb5fde74213f9d4bdbc564",
+          "upstream_file": "build/netstandard2.0/ref/System.IO.FileSystem.Primitives.dll"
+        },
+        "pythonnet/runtime/System.IO.FileSystem.Watcher.dll": {
+          "sha256": "c9e2562f1a1b86acdb6957cf916aced9c4f8b71ebb16dfa0050252146205ad37",
+          "upstream_file": "build/netstandard2.0/ref/System.IO.FileSystem.Watcher.dll"
+        },
+        "pythonnet/runtime/System.IO.IsolatedStorage.dll": {
+          "sha256": "0e80a2e256d16e487bc847d1857ed7cd088f176254ba2a385d675338b836b0fc",
+          "upstream_file": "build/netstandard2.0/ref/System.IO.IsolatedStorage.dll"
+        },
+        "pythonnet/runtime/System.IO.MemoryMappedFiles.dll": {
+          "sha256": "81b6527ac2d18782ac24ae463c11dd1d70ab1bc89f626b7347a592229b371a1d",
+          "upstream_file": "build/netstandard2.0/ref/System.IO.MemoryMappedFiles.dll"
+        },
+        "pythonnet/runtime/System.IO.Pipes.dll": {
+          "sha256": "80a229b2917fc3a5d941ff9745a6be0065028afdf9509300410d2721c71f1198",
+          "upstream_file": "build/netstandard2.0/ref/System.IO.Pipes.dll"
+        },
+        "pythonnet/runtime/System.IO.UnmanagedMemoryStream.dll": {
+          "sha256": "86f1f12e47f260985b08bb966598123578eb5e48bef9bb086f04e16e9d53bb32",
+          "upstream_file": "build/netstandard2.0/ref/System.IO.UnmanagedMemoryStream.dll"
+        },
+        "pythonnet/runtime/System.Linq.dll": {
+          "sha256": "349c7fbe9ae2b78c2f90239bddfcea5b16a0faac1fe83553a816c50c3e9089b1",
+          "upstream_file": "build/netstandard2.0/ref/System.Linq.dll"
+        },
+        "pythonnet/runtime/System.Linq.Expressions.dll": {
+          "sha256": "bf97f67165231c2a42b95f11d80337b082e2b2be54351da44c8a10c06194b369",
+          "upstream_file": "build/netstandard2.0/ref/System.Linq.Expressions.dll"
+        },
+        "pythonnet/runtime/System.Linq.Parallel.dll": {
+          "sha256": "30a49d16436e3a05569c99a0c2d21755c2fa323c5b925f9f21c10287cc97d9c9",
+          "upstream_file": "build/netstandard2.0/ref/System.Linq.Parallel.dll"
+        },
+        "pythonnet/runtime/System.Linq.Queryable.dll": {
+          "sha256": "719ac73bb261e0a13574f5a198126ccf40352264958defb555280d005134c704",
+          "upstream_file": "build/netstandard2.0/ref/System.Linq.Queryable.dll"
+        },
+        "pythonnet/runtime/System.Net.NameResolution.dll": {
+          "sha256": "222bd77c5692c2961e8c3638f6511d6f7cbeb9e0977e2d5c3bca6739a5311f37",
+          "upstream_file": "build/netstandard2.0/ref/System.Net.NameResolution.dll"
+        },
+        "pythonnet/runtime/System.Net.NetworkInformation.dll": {
+          "sha256": "2e2d28a0802d8c8c08c0d422f48733ad8bf1dfae75f5682a4a3df8898e7e819f",
+          "upstream_file": "build/netstandard2.0/ref/System.Net.NetworkInformation.dll"
+        },
+        "pythonnet/runtime/System.Net.Ping.dll": {
+          "sha256": "4d97e8481b9a27042bb903245625735d82ff627c66797de619303c1e705d0d6a",
+          "upstream_file": "build/netstandard2.0/ref/System.Net.Ping.dll"
+        },
+        "pythonnet/runtime/System.Net.Primitives.dll": {
+          "sha256": "9a8ba725f8e953c933285065228a9409036f9137d03016b127ccea8a19452466",
+          "upstream_file": "build/netstandard2.0/ref/System.Net.Primitives.dll"
+        },
+        "pythonnet/runtime/System.Net.Requests.dll": {
+          "sha256": "f2e74a3ec2dc753c9a48fa9a677775f949eb1e02fc1bb8bf38c39e8d2ab147eb",
+          "upstream_file": "build/netstandard2.0/ref/System.Net.Requests.dll"
+        },
+        "pythonnet/runtime/System.Net.Security.dll": {
+          "sha256": "d0d90152136a0acf340fb345098f2e5c718bb13f3b5a809d7be4d9948b8574d4",
+          "upstream_file": "build/netstandard2.0/ref/System.Net.Security.dll"
+        },
+        "pythonnet/runtime/System.Net.WebHeaderCollection.dll": {
+          "sha256": "69b48ff8e6f40b84cdddb95bcdbb34e1184a2e29cb4ccc0fc9f1a2493648ee37",
+          "upstream_file": "build/netstandard2.0/ref/System.Net.WebHeaderCollection.dll"
+        },
+        "pythonnet/runtime/System.Net.WebSockets.Client.dll": {
+          "sha256": "19766a20b62b038abc3e863f2d6e7b55fabee4d9cbcad3eb1d7bd3ebfe8d023a",
+          "upstream_file": "build/netstandard2.0/ref/System.Net.WebSockets.Client.dll"
+        },
+        "pythonnet/runtime/System.Net.WebSockets.dll": {
+          "sha256": "99920ce34a01a0c07efd86d6e134bb401993515d001b7567a4116ad222993a63",
+          "upstream_file": "build/netstandard2.0/ref/System.Net.WebSockets.dll"
+        },
+        "pythonnet/runtime/System.ObjectModel.dll": {
+          "sha256": "870ee1141cb61abfce44507e39bfdd734f2335e34d89ecfffb13838195a6b936",
+          "upstream_file": "build/netstandard2.0/ref/System.ObjectModel.dll"
+        },
+        "pythonnet/runtime/System.Reflection.dll": {
+          "sha256": "63aaf632ee7f3bc852c4d71c742cf1d26f18f784f6c89113e056b2599ba8f514",
+          "upstream_file": "build/netstandard2.0/ref/System.Reflection.dll"
+        },
+        "pythonnet/runtime/System.Reflection.Extensions.dll": {
+          "sha256": "3d2551d6458b84566025fddfe5dad479cab5785428efd6814860d36ad1811c9a",
+          "upstream_file": "build/netstandard2.0/ref/System.Reflection.Extensions.dll"
+        },
+        "pythonnet/runtime/System.Reflection.Primitives.dll": {
+          "sha256": "0383dc02fdf0b5d4612d8caaad13d594cac1609c8240b73dfd6ea5803f5e17ea",
+          "upstream_file": "build/netstandard2.0/ref/System.Reflection.Primitives.dll"
+        },
+        "pythonnet/runtime/System.Resources.Reader.dll": {
+          "sha256": "e3036362506d96c9c00ed6393a2afcacd9f2e71cd2a35c1d638a61e85d2fb040",
+          "upstream_file": "build/netstandard2.0/ref/System.Resources.Reader.dll"
+        },
+        "pythonnet/runtime/System.Resources.ResourceManager.dll": {
+          "sha256": "62dce4679e33c079e11f41b096bc803b30b1d963a1ea79efa84187cebbc06afe",
+          "upstream_file": "build/netstandard2.0/ref/System.Resources.ResourceManager.dll"
+        },
+        "pythonnet/runtime/System.Resources.Writer.dll": {
+          "sha256": "daaabd07f1b94be19d72913360286e469f454886850afcc603506eaab03150e4",
+          "upstream_file": "build/netstandard2.0/ref/System.Resources.Writer.dll"
+        },
+        "pythonnet/runtime/System.Runtime.CompilerServices.VisualC.dll": {
+          "sha256": "18a610b8bad43cf784cde4d4902a238f2281c2a677daae790cab55f6da915979",
+          "upstream_file": "build/netstandard2.0/ref/System.Runtime.CompilerServices.VisualC.dll"
+        },
+        "pythonnet/runtime/System.Runtime.dll": {
+          "sha256": "50ad612d4cf6113de26b2870da099c4817f59e64a2da98f05803b4a2e2304919",
+          "upstream_file": "build/netstandard2.0/ref/System.Runtime.dll"
+        },
+        "pythonnet/runtime/System.Runtime.Extensions.dll": {
+          "sha256": "f9feb277f86241f55425182a26decf50a210675d4f040ec542af3fb3dd287de6",
+          "upstream_file": "build/netstandard2.0/ref/System.Runtime.Extensions.dll"
+        },
+        "pythonnet/runtime/System.Runtime.Handles.dll": {
+          "sha256": "7a81d2a001b543b2a55c9affc845a5df7edab1fd308c6979bbd982b1b826b57c",
+          "upstream_file": "build/netstandard2.0/ref/System.Runtime.Handles.dll"
+        },
+        "pythonnet/runtime/System.Runtime.InteropServices.dll": {
+          "sha256": "383a1f9dac655c6805c24d4a03bc5fbeb9abd1536de5510f5756259eefcb4871",
+          "upstream_file": "build/netstandard2.0/ref/System.Runtime.InteropServices.dll"
+        },
+        "pythonnet/runtime/System.Runtime.Numerics.dll": {
+          "sha256": "16e7efd6c19b2e3e516ae1bc7b3175d0e22f1ad357701f229e353da348eee182",
+          "upstream_file": "build/netstandard2.0/ref/System.Runtime.Numerics.dll"
+        },
+        "pythonnet/runtime/System.Runtime.Serialization.Formatters.dll": {
+          "sha256": "c343f7bf08a4c97a90ba607a492c721533333173fa63f65f6e5de9ceee65fc16",
+          "upstream_file": "build/netstandard2.0/ref/System.Runtime.Serialization.Formatters.dll"
+        },
+        "pythonnet/runtime/System.Runtime.Serialization.Json.dll": {
+          "sha256": "e8d531f0aaa674f794b7f43ec76e4e32ad93f3c136020cf4b6e3433832f9c0df",
+          "upstream_file": "build/netstandard2.0/ref/System.Runtime.Serialization.Json.dll"
+        },
+        "pythonnet/runtime/System.Security.Claims.dll": {
+          "sha256": "8270d1248950ee8aee5c2ac2e321df07e65c7a94004ae03c857deacd231a5542",
+          "upstream_file": "build/netstandard2.0/ref/System.Security.Claims.dll"
+        },
+        "pythonnet/runtime/System.Security.Cryptography.Csp.dll": {
+          "sha256": "566775f5502c3c1fa70acade145293df5d02c1a9f031820d429605e9b4584b44",
+          "upstream_file": "build/netstandard2.0/ref/System.Security.Cryptography.Csp.dll"
+        },
+        "pythonnet/runtime/System.Security.Cryptography.Encoding.dll": {
+          "sha256": "1f5c1abe1b2720680170388569354d8cda9d558b53aff7caf175ce0f7e3733e5",
+          "upstream_file": "build/netstandard2.0/ref/System.Security.Cryptography.Encoding.dll"
+        },
+        "pythonnet/runtime/System.Security.Cryptography.Primitives.dll": {
+          "sha256": "b755d0b55a465d07c9dd3fc11822487d1e649b684aef91a4ce9b935b416a01b9",
+          "upstream_file": "build/netstandard2.0/ref/System.Security.Cryptography.Primitives.dll"
+        },
+        "pythonnet/runtime/System.Security.Cryptography.X509Certificates.dll": {
+          "sha256": "3c8630acb43c12a6a317227ff2922056ecd991fe945464fdf7ea81f1293a479f",
+          "upstream_file": "build/netstandard2.0/ref/System.Security.Cryptography.X509Certificates.dll"
+        },
+        "pythonnet/runtime/System.Security.Principal.dll": {
+          "sha256": "02416bc542be82002b8b81adbbbcdcc8d098104020d09b571dc674b5bc19a177",
+          "upstream_file": "build/netstandard2.0/ref/System.Security.Principal.dll"
+        },
+        "pythonnet/runtime/System.Text.Encoding.dll": {
+          "sha256": "0ab1f7f87b7c2afca57d394e4f4e262c82ba3209cb0a750cd66401fb33f21eca",
+          "upstream_file": "build/netstandard2.0/ref/System.Text.Encoding.dll"
+        },
+        "pythonnet/runtime/System.Text.Encoding.Extensions.dll": {
+          "sha256": "cbe29672cd2b6a0ea97b55f3844fbede3e591996f39c3aa1f829f2fa50551fa9",
+          "upstream_file": "build/netstandard2.0/ref/System.Text.Encoding.Extensions.dll"
+        },
+        "pythonnet/runtime/System.Text.RegularExpressions.dll": {
+          "sha256": "c98a52bd017df01aea7b955e6f219537d391a62c2c2b976684da282f9cd7cacf",
+          "upstream_file": "build/netstandard2.0/ref/System.Text.RegularExpressions.dll"
+        },
+        "pythonnet/runtime/System.Threading.dll": {
+          "sha256": "4dc8d588ec63641c28422d648e8de5e2c030eb7afec2071a99dd3bd9a204557f",
+          "upstream_file": "build/netstandard2.0/ref/System.Threading.dll"
+        },
+        "pythonnet/runtime/System.Threading.Tasks.dll": {
+          "sha256": "0110616dfe870b8bcf25df8f6ce38ef5aac39e728ddaa3420ea199f5a7e80a16",
+          "upstream_file": "build/netstandard2.0/ref/System.Threading.Tasks.dll"
+        },
+        "pythonnet/runtime/System.Threading.Tasks.Parallel.dll": {
+          "sha256": "3468e0c875db94a8f45d56ab76bbcc677b942ca51a23649ba3c5ad1b20e391f1",
+          "upstream_file": "build/netstandard2.0/ref/System.Threading.Tasks.Parallel.dll"
+        },
+        "pythonnet/runtime/System.Threading.Thread.dll": {
+          "sha256": "9d4faea9892d4ecfabf61986687fc6cb30f5f51a6b62819b9571ff58e04c4dd5",
+          "upstream_file": "build/netstandard2.0/ref/System.Threading.Thread.dll"
+        },
+        "pythonnet/runtime/System.Threading.ThreadPool.dll": {
+          "sha256": "3d9ebc81b1bd3234666c8ce403a5f17a726867c68ffa5de4ec8ee92599335658",
+          "upstream_file": "build/netstandard2.0/ref/System.Threading.ThreadPool.dll"
+        },
+        "pythonnet/runtime/System.Threading.Timer.dll": {
+          "sha256": "04b9235f64c9c846f8a767230714895da87c7ae2cd0105e9d14835ae46f0fed8",
+          "upstream_file": "build/netstandard2.0/ref/System.Threading.Timer.dll"
+        },
+        "pythonnet/runtime/System.Xml.ReaderWriter.dll": {
+          "sha256": "5f560e1dd529bb2529d7052e04008449f58d0439c2bb43437d7b5d39f84f949f",
+          "upstream_file": "build/netstandard2.0/ref/System.Xml.ReaderWriter.dll"
+        },
+        "pythonnet/runtime/System.Xml.XDocument.dll": {
+          "sha256": "4f6a14e4ba2a2b26b8b8433d5f82f75a96af5a4f036d9447373b07271493917b",
+          "upstream_file": "build/netstandard2.0/ref/System.Xml.XDocument.dll"
+        },
+        "pythonnet/runtime/System.Xml.XmlDocument.dll": {
+          "sha256": "8957f0bcea6ab8a011a53ae62466505199f11a228f87f3809931d974f87078ce",
+          "upstream_file": "build/netstandard2.0/ref/System.Xml.XmlDocument.dll"
+        },
+        "pythonnet/runtime/System.Xml.XmlSerializer.dll": {
+          "sha256": "21493f7f615a099e795f7fae7ecce6082414d1d427790bdf4b103623a3ab34eb",
+          "upstream_file": "build/netstandard2.0/ref/System.Xml.XmlSerializer.dll"
+        },
+        "pythonnet/runtime/System.Xml.XPath.dll": {
+          "sha256": "24daa1faee0478ba58febe8ee789eb88be0a14d350b57ad8b10690c55976b2e1",
+          "upstream_file": "build/netstandard2.0/ref/System.Xml.XPath.dll"
+        },
+        "pythonnet/runtime/netstandard.dll": {
+          "sha256": "8be4a2270f8b2bea40f33f79869fdcca34e07bb764e63b81ded49d90d2b720dd",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.Data.Common.dll": {
+          "sha256": "1c7bff6f16bb618648e699b723aeafe511515cd6aad699c25faae2a507e22811",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.Diagnostics.StackTrace.dll": {
+          "sha256": "cae99f910874288afbf810968d13b79d755cd4b2006609ec036ea4934181cba5",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.Diagnostics.Tracing.dll": {
+          "sha256": "b84b93be455cc7d14ec0c88ce08dafac7b6aac2e549c969e7126eb48c31f8b1c",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.Globalization.Extensions.dll": {
+          "sha256": "c7e91bd148ed22ee1ff8ebd3e58b199a30af90aa37499bcf8da34409672f2ed9",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.IO.Compression.dll": {
+          "sha256": "da18d61bb6b7d35c56cb4f392fae0844cca73f72a043a08994beccb531ff3b77",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.Net.Http.dll": {
+          "sha256": "b5d20736f84f335ef4c918a5ba41c3a0d7189397c71b166ccc6c342427a94ece",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.Net.Sockets.dll": {
+          "sha256": "694f4c61b6bae0aefac07a1e861c12c03cb6002f30091e4c8b05bb9c8ccf0d3d",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.Runtime.InteropServices.RuntimeInformation.dll": {
+          "sha256": "76432f414458e93b54ceb02fc348e652a84744108102f3a83792d8a804040eb8",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.Runtime.Serialization.Primitives.dll": {
+          "sha256": "575e26a455892f1fd77b730e6928f70b760e76094afe5bcb677d854daf869ac5",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.Runtime.Serialization.Xml.dll": {
+          "sha256": "557858e44a51a74646ad07a85cba56af1da13ad26ac2f74ee5d8c3e8a171c221",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.Security.Cryptography.Algorithms.dll": {
+          "sha256": "967dddbfe7f1ceb933b5875d65c59cdb835bb063f287a361e8b35dd814a9b14d",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.Security.SecureString.dll": {
+          "sha256": "18032d190d0d599823e59c8dd8b588909bef8888b8bf304723a138b61f1b911f",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.Threading.Overlapped.dll": {
+          "sha256": "f17ff442b77a6cfe9c118d2f8fae1ab6c814a0d4f35c5844996be84f3fcc8592",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.ValueTuple.dll": {
+          "sha256": "efd8155cec6f3683b701fe94f555d225332d283126bb36b36d9a20ea9d7fc724",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        },
+        "pythonnet/runtime/System.Xml.XPath.XDocument.dll": {
+          "sha256": "b33d08149a756a401628d11bfddfeeaca1f03c0578395bb061dae44f8a12ce5d",
+          "upstream_file": null,
+          "provenance": "Microsoft .NET compatibility assembly distributed in pythonnet 3.1.0; .NET Foundation MIT license. Not an exact NETStandard.Library 2.0.1 package hash match."
+        }
+      },
+      "description": "80 exact NuGet NETStandard.Library 2.0.1 reference-assembly matches; 16 additional Microsoft compatibility assemblies supplied by pythonnet wheel, covered by .NET Foundation MIT notice."
+    }
+  }
+}

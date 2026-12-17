@@ -1,0 +1,9 @@
+-r requirements.txt
+
+pywebview==6.2.1
+pyinstaller==6.21.0
+proxy_tools==0.1.0
+
+# Native dependency stack whose DLLs/notices are audited in packaging/licenses.
+pythonnet==3.1.0
+clr_loader==0.3.1

@@ -1,0 +1,15 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  base = "website"
+  publish = "dist"
+  command = "node build.mjs --manifest releases/0.2.0-alpha.4.json --output dist --require-downloads && node netlify-routes.mjs dist"
+
+[context.production.environment]
+  GA4_MEASUREMENT_ID = "G-V26X7NBFRV"
+  GA4_APP_NAME = "ogygia"
+  GA4_LINKER_DOMAINS = "vargajoe.hu,vargajoe.eu"
+  GA4_APP_HOSTS_JSON = "{\"ogygia.vargajoe.eu\":\"ogygia\",\"ogygia.vargajoe.hu\":\"ogygia\"}"
+  OGYGIA_ANALYTICS_PUBLIC_PAGES_JSON = "[{\"path\":\"/\",\"lang\":\"en\",\"title\":\"Home\"},{\"path\":\"/\",\"lang\":\"hu\",\"title\":\"Home\"},{\"path\":\"/privacy\",\"lang\":\"en\",\"title\":\"Privacy\"},{\"path\":\"/privacy\",\"lang\":\"hu\",\"title\":\"Privacy\"}]"
+  OGYGIA_PRIVACY_APPROVED = "true"
+  GA4_STREAM_CONFIGURED = "true"

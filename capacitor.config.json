@@ -1,0 +1,13 @@
+{
+  "appId": "com.vargajoe.ogygia",
+  "appName": "Ogygia",
+  "webDir": "mobile/www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "loggingBehavior": "none"
+  }
+}

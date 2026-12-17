@@ -1,0 +1,15 @@
+services:
+  ogygia:
+    image: vargajoe/ogygia-mail-vault:${OGYGIA_IMAGE_TAG:-latest}
+    container_name: ogygia-mail-vault
+    user: "${OGYGIA_UID:-1000}:${OGYGIA_GID:-1000}"
+    ports:
+      - "${OGYGIA_PORT:-8000}:8000"
+    volumes:
+      - ${OGYGIA_DATA_PATH:-./data}:/data
+    environment:
+      - OGYGIA_VAULT_DIR=/data
+      - OGYGIA_HOST=0.0.0.0
+      - OGYGIA_PORT=8000
+      - OGYGIA_LOG_LEVEL=${OGYGIA_LOG_LEVEL:-INFO}
+    restart: unless-stopped

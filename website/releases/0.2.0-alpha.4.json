@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0-alpha.4",
+  "sourceCommit": null,
+  "platforms": [
+    { "id": "windows", "title": "Windows x64", "status": "release" },
+    { "id": "deployment", "title": "Docker / böngésző", "status": "release" },
+    { "id": "resources", "title": "Kiadási dokumentumok", "status": "release" },
+    { "id": "linux", "title": "Linux asztali kliens", "status": "deferred" },
+    { "id": "android", "title": "Android távoli kliens", "status": "deferred" }
+  ],
+  "assets": [
+    { "id": "windows", "title": "Windows portable", "platform": "windows", "filename": "Ogygia-0.2.0-alpha.4-windows-x64.zip", "bytes": null, "sha256": null },
+    { "id": "deployment", "title": "Telepítési csomag", "platform": "deployment", "filename": "Ogygia-0.2.0-alpha.4-deployment.zip", "bytes": null, "sha256": null },
+    { "id": "notices", "title": "Alkalmazásközlemények", "platform": "resources", "filename": "Ogygia-0.2.0-alpha.4-notices.zip", "bytes": null, "sha256": null },
+    { "id": "checksums", "title": "Ellenőrzőösszegek", "platform": "resources", "filename": "SHA256SUMS", "bytes": null, "sha256": null }
+  ]
+}

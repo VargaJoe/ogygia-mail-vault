@@ -1,0 +1,46 @@
+[project]
+name = "ogygia-mail-vault"
+version = "0.2.0a4"
+description = "A self-hosted, encrypted email client inspired by Calypso 3 and KeePass"
+readme = "README.md"
+license = "LicenseRef-Ogygia-Mail-Vault-2.0"
+license-files = ["LICENSE", "licenses/Ogygia-artwork.txt", "THIRD_PARTY_NOTICES.md", "ogygia/static/vendor/fontawesome/LICENSE.txt", "packaging/licenses/Outfit-OFL.txt", "packaging/licenses/TailwindCSS-LICENSE.txt"]
+requires-python = ">=3.10"
+authors = [
+    {name = "VargaJoe"}
+]
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.34.0",
+    "pysqlcipher3>=1.2.0; platform_system != 'Windows'",
+    "sqlcipher3>=0.6.2; platform_system == 'Windows'",
+    "python-dotenv>=1.0.1",
+    "python-multipart>=0.0.20",
+    "pydantic>=2.10.0",
+    "PyNaCl>=1.5.0",
+    "aiosmtpd==1.4.6",
+]
+
+[project.optional-dependencies]
+desktop = [
+    "pywebview==6.2.1",
+    "pyinstaller>=6.21.0",
+    "PySide6==6.12.0; platform_system == 'Linux' and platform_machine == 'x86_64'",
+    "PySide6-WebEngine==6.12.0.140; platform_system == 'Linux' and platform_machine == 'x86_64'",
+    "QtPy>=2.4,<3; platform_system == 'Linux' and platform_machine == 'x86_64'",
+    "SecretStorage>=3.3,<4; platform_system == 'Linux'",
+]
+
+[project.scripts]
+ogygia = "ogygia.main:main"
+ogygia-desktop = "ogygia.desktop:main"
+
+[build-system]
+requires = ["setuptools>=77.0.3", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["ogygia*"]
+
+[tool.setuptools.package-data]
+ogygia = ["desktop_bridge.js", "static/**/*"]

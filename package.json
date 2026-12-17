@@ -1,0 +1,31 @@
+{
+  "name": "ogygia-mail-vault-frontend",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "scripts": {
+    "build:styles": "tailwindcss -i ogygia/static/src/input.css -o ogygia/static/app.css --minify && node scripts/normalize_styles.mjs",
+    "sync:fontawesome": "node scripts/sync_frontend_assets.mjs",
+    "build:assets": "npm run build:styles && npm run sync:fontawesome",
+    "build:android-bridge": "esbuild mobile/src/native-bridge.js --bundle --format=iife --platform=browser --outfile=mobile/dist/ogygia-native.js",
+    "build:android-web": "npm run build:assets && python build.py && npm run build:android-bridge && node scripts/build_android_web.mjs",
+    "android:sync": "npm run build:android-web && cap sync android",
+    "android:build:debug": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build_android_debug.ps1"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.5.1",
+    "@capacitor/core": "8.5.0",
+    "@capacitor/preferences": "8.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1",
+    "@fortawesome/fontawesome-free": "6.5.1",
+    "@tailwindcss/cli": "4.3.3",
+    "esbuild": "0.25.10",
+    "tailwindcss": "4.3.3"
+  },
+  "overrides": {
+    "@tailwindcss/cli": {
+      "@parcel/watcher": "2.6.0"
+    }
+  }
+}

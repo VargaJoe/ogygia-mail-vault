@@ -1,0 +1,16 @@
+# Local development / testing compose – builds from the local codebase.
+# Usage: docker compose up --build
+services:
+  ogygia:
+    build: .
+    container_name: ogygia-mail-vault
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./vaults:/data
+    environment:
+      - OGYGIA_VAULT_DIR=/data
+      - OGYGIA_VAULT_PATH=/data/ogygia.cbox
+      - OGYGIA_HOST=0.0.0.0
+      - OGYGIA_PORT=8000
+    restart: unless-stopped

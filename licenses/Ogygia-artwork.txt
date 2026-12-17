@@ -1,0 +1,58 @@
+Ogygia Mail Vault Artwork License 1.0
+
+Copyright (c) 2026 VargaJoe
+SPDX-License-Identifier: LicenseRef-Ogygia-Mail-Vault-Artwork-1.0
+All rights reserved except as stated below.
+
+1. Scope
+
+These terms cover original Ogygia Mail Vault creative materials supplied
+under this license, including logos, wordmarks, icons, interface artwork,
+website graphics, social previews, illustrations, screenshots, original
+demo media and their editable design files. They cover only the rights
+held by the project rights holder in those materials.
+
+2. Personal use
+
+You may use these materials and make copies and modifications for your
+own personal use. You may display them as part of normal operation of
+the official application and website.
+
+3. Redistribution
+
+Sharing or distributing the original materials or modified versions,
+separately or as part of another package or application, requires prior
+permission from the rights holder.
+
+This applies to both free and paid distribution.
+
+You may redistribute complete, unmodified official Ogygia Mail Vault
+releases free of charge, provided that all included materials,
+licenses, copyright notices and attribution notices are
+preserved intact.
+
+This permission does not extend to extracting, repackaging
+or redistributing the protected materials separately or
+including them in modified applications.
+
+Replace the protected materials or obtain permission before distributing
+a modified application.
+
+4. Separate rights
+
+These terms do not restrict the separately licensed source
+code, third-party materials, fonts, user data or your own independently
+created contributions.
+
+The software engines used to load, interpret, render or
+display these materials remain subject to their own licenses.
+
+No trademark rights are granted.
+
+5. Warranty and liability
+
+To the extent permitted by applicable law, these materials
+are provided as is, without warranties of any kind.
+
+Nothing here limits rights or remedies that applicable law
+makes mandatory.

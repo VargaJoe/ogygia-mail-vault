@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ogygia</string>
+    <string name="title_activity_main">Ogygia</string>
+    <string name="package_name">com.vargajoe.ogygia</string>
+    <string name="custom_url_scheme">com.vargajoe.ogygia</string>
+</resources>

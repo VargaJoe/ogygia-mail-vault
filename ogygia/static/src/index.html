@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' http: https:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <title>Ogygia Mail Vault</title>
+    <meta name="theme-color" content="#0B1020">
+    <link rel="icon" href="/static/brand/ogygia.ico" sizes="any">
+    <link rel="icon" href="/static/brand/ogygia-mark.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/static/brand/icon-180.png">
+    <link rel="stylesheet" href="/static/app.css">
+    <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
+    <style>
+        [data-permission-denied] { display: none !important; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+
+        .email-item { transition: all 0.15s ease; }
+        .email-item:hover { background-color: rgba(51, 102, 255, 0.08); }
+        .email-item.active { background-color: rgba(51, 102, 255, 0.15); border-left: 3px solid #3366ff; }
+        .email-item.unread { font-weight: 600; }
+
+        .spinner { animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .slide-in { animation: slideIn 0.2s ease-out; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }
+
+        .toggle-checkbox:checked { right: 0; border-color: #3366ff; background-color: #3366ff; }
+        .toggle-checkbox:checked + .toggle-label { background-color: #1e40af; }
+        .toggle-label { transition: background-color 0.2s; }
+
+        .acct-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+        .ogygia-lockup { display: block; height: auto; }
+        .brand-lockup-hero { width: 320px; max-width: 100%; margin-inline: auto; }
+        .brand-lockup-header { width: 148px; flex-shrink: 0; }
+        #appBrand { min-width: 0; max-width: 100%; }
+        #vaultFileName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        /* Give the full lockup and owner actions room at tablet widths too. */
+        @media (max-width: 1023px) {
+            #appHeader { flex-wrap: wrap; gap: .5rem; }
+            #appActions { width: 100%; min-width: 0; flex-wrap: wrap; gap: .25rem; }
+            #appActions button { padding-left: .6rem; padding-right: .6rem; }
+            #accountFilter { min-width: 0; flex: 1; width: 6rem; }
+        }
+        /* ── Mobile responsive ──────────────────────────────────── */
+        @media (max-width: 639px) {
+            /* Sidebar slides over as overlay on mobile */
+            #folderSidebar.mobile-open {
+                display: block !important;
+                position: fixed;
+                top: 0; left: 0; bottom: 0;
+                width: 260px;
+                z-index: 40;
+                box-shadow: 4px 0 24px rgba(0,0,0,.5);
+            }
+            #sidebarOverlay {
+                display: none;
+                position: fixed; inset: 0;
+                background: rgba(0,0,0,.4);
+                z-index: 39;
+            }
+            #sidebarOverlay.active { display: block; }
+
+            /* Email list takes full width */
+            #emailListPane { width: 100% !important; min-width: 0; }
+
+            /* Reading pane overlays full screen on mobile */
+            #readingPane {
+                position: fixed;
+                inset: 0;
+                z-index: 30;
+                display: none;
+            }
+            #readingPane.mobile-reader-open {
+                display: flex !important;
+            }
+
+            /* Larger tap targets for header icons */
+            header .flex.items-center.gap-2 button,
+            header .flex.items-center.gap-2 select {
+                min-height: 40px;
+                min-width: 40px;
+            }
+        }
+
+        /* Android WebView can expose a desktop-like layout viewport even on a
+           phone. The native client explicitly opts into the compact layout so
+           list/reader navigation never depends on that reported width. */
+        body.android-client #folderSidebar {
+            display: block !important;
+            position: fixed;
+            top: 0; left: 0; bottom: 0;
+            width: min(82vw, 320px);
+            z-index: 40;
+            transform: translateX(-105%);
+            transition: transform .2s ease-out;
+            box-shadow: 4px 0 24px rgba(0,0,0,.5);
+            padding-top: env(safe-area-inset-top);
+        }
+        body.android-client #folderSidebar.mobile-open { transform: translateX(0); }
+        body.android-client #sidebarOverlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,.55);
+            z-index: 39;
+        }
+        body.android-client #sidebarOverlay.active { display: block; }
+        body.android-client #emailListPane { width: 100% !important; min-width: 0; }
+        body.android-client #readingPane {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            display: none;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        body.android-client #readingPane.mobile-reader-open { display: flex !important; }
+        body.android-client #appHeader {
+            gap: .5rem;
+            padding: max(.5rem, env(safe-area-inset-top)) .5rem .5rem;
+        }
+        body.android-client #appBrand span { display: none; }
+        body.android-client .brand-lockup-header { width: 120px; }
+        body.android-client #appActions {
+            flex-wrap: wrap;
+            flex: 1;
+            min-width: 0;
+            justify-content: flex-end;
+            gap: .25rem;
+        }
+        body.android-client #appActions button {
+            min-width: 36px;
+            min-height: 36px;
+            padding-left: .55rem;
+            padding-right: .55rem;
+        }
+        body.android-client #appActions button span { display: none !important; }
+        body.android-client #accountFilter {
+            width: min(28vw, 7rem);
+            min-width: 0;
+        }
+        body.android-client #mobileReaderBack { display: block !important; }
+        body.android-client #mobileReaderClose { display: none !important; }
+        body.android-client #readerActions {
+            max-width: 58%;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        body.android-client #readerActions::-webkit-scrollbar { display: none; }
+        body.android-client .secondary-reader-action { display: none !important; }
+        body.android-client #viewSubject {
+            display: -webkit-box;
+            overflow: hidden;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+        }
+        body.android-client footer { padding-bottom: max(.25rem, env(safe-area-inset-bottom)); }
+    </style>
+</head>
+<body class="bg-gray-950 text-gray-200 h-screen flex flex-col overflow-hidden">
+
+    <!-- ================================================================= -->
+    <!-- LOCK SCREEN                                                       -->
+    <!-- ================================================================= -->
+    <div id="signInLoading" class="fixed inset-0 z-[200] flex items-center justify-center bg-gray-950">
+        <button type="button" onclick="cancelAutomaticLogin()"
+            class="absolute right-4 top-4 rounded-lg px-3 py-2 text-sm text-gray-400 hover:text-white focus:ring-2 focus:ring-vault-400">
+            Use another sign-in
+        </button>
+        <div class="w-full max-w-md text-center px-6" role="status" aria-live="polite">
+            <img src="/static/brand/ogygia-lockup.svg" width="320" height="91" alt="Ogygia Mail Vault" class="ogygia-lockup brand-lockup-hero mb-5">
+            <p id="signInLoadingMessage" class="mt-3 text-gray-300">Starting…</p>
+            <i class="fas fa-spinner spinner mt-4 text-vault-400" aria-hidden="true"></i>
+            <p id="signInLoadingHint" class="mt-4 text-sm text-gray-500">Checking your saved sign-in.</p>
+        </div>
+    </div>
+    <div id="lockScreen" inert class="flex items-center justify-center h-full">
+        <div class="w-full max-w-md mx-4">
+            <div class="text-center mb-8">
+                <img src="/static/brand/ogygia-lockup.svg" width="320" height="91" alt="" aria-hidden="true" class="ogygia-lockup brand-lockup-hero mb-4">
+                <h1 class="sr-only">Ogygia Mail Vault</h1>
+                <p class="text-gray-400 mt-1">Encrypted Mail Vault</p>
+            </div>
+
+            <div class="bg-gray-900 rounded-xl p-6 border border-gray-800 shadow-2xl">
+                <div id="sourceTabs" class="flex gap-1 mb-6 bg-gray-950 rounded-lg p-1" role="group" aria-label="Vault access">
+                    <button type="button" id="tabCreate" onclick="switchTab('create')"
+                        title="New Local Vault" aria-label="New Local Vault" aria-pressed="false"
+                        class="w-10 shrink-0 py-2 rounded-md text-sm font-medium text-gray-400 hover:text-white transition-colors">
+                        <i class="fas fa-plus" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" id="sourceLocal" onclick="switchSource('local')"
+                        aria-pressed="true"
+                        class="flex-1 py-2 px-3 rounded-md text-sm font-medium bg-vault-700 text-white transition-colors">
+                        <i class="fas fa-hard-drive mr-1"></i> Local Vault
+                    </button>
+                    <button type="button" id="sourceRemote" onclick="switchSource('remote')"
+                        aria-pressed="false"
+                        class="flex-1 py-2 px-3 rounded-md text-sm font-medium text-gray-400 hover:text-white transition-colors">
+                        <i class="fas fa-server mr-1"></i> Remote Server
+                    </button>
+                </div>
+
+                <form id="unlockForm" onsubmit="handleUnlock(event)">
+                    <div id="localVaultFields" class="mb-4">
+                        <label class="block text-sm text-gray-400 mb-1">Vault File</label>
+                        <div class="flex gap-2">
+                            <select id="vaultSelect"
+                                class="flex-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:border-vault-500 focus:ring-1 focus:ring-vault-500">
+                                <option value="">— loading… —</option>
+                            </select>
+                            <button type="button" onclick="refreshVaultList()" title="Refresh"
+                                class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-gray-400 hover:text-white transition-colors">
+                                <i class="fas fa-arrows-rotate text-sm"></i>
+                            </button>
+                        </div>
+                        <p id="vaultDirHint" class="text-xs text-gray-600 mt-1"></p>
+                    </div>
+                    <div id="remoteServerFields" class="hidden mb-4 space-y-3">
+                        <div>
+                            <label for="remoteCredentialKind" class="block text-sm text-gray-400 mb-1">Sign-in method</label>
+                            <select id="remoteCredentialKind" onchange="updateCredentialKind()" class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg">
+                                <option value="owner">Owner · master password</option>
+                                <option value="agent">API key · delegated access</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-1">Ogygia server URL</label>
+                            <input type="url" id="remoteServerUrl" oninput="invalidateLoginInput()" placeholder="https://ogygia.example.test"
+                                class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-vault-500 focus:ring-1 focus:ring-vault-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-1">Server vault name <span class="text-gray-600">(optional)</span></label>
+                            <input type="text" id="remoteVaultName" oninput="invalidateLoginInput()" placeholder="ogygia"
+                                class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-vault-500 focus:ring-1 focus:ring-vault-500">
+                        </div>
+                        <div>
+                            <button type="button" id="remoteAdvancedToggle" onclick="toggleRemoteAdvanced()"
+                                class="text-xs text-gray-500 hover:text-gray-300 transition-colors">
+                                <i class="fas fa-chevron-right mr-1" id="remoteAdvancedIcon"></i> Advanced
+                            </button>
+                            <div id="remoteAdvancedFields" class="hidden mt-2 pl-3 border-l border-gray-700">
+                                <label class="block text-sm text-gray-400 mb-1">Custom DNS server <span class="text-gray-600">(desktop only)</span></label>
+                                <input type="text" id="remoteDnsServer" oninput="invalidateLoginInput()" inputmode="decimal" placeholder="192.0.2.53"
+                                    class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-600 focus:outline-none focus:border-vault-500 focus:ring-1 focus:ring-vault-500">
+                                <p class="text-xs text-gray-600 mt-1">Used only to resolve this Ogygia server. Leave blank for the system DNS.</p>
+                            </div>
+                        </div>
+                        <p id="androidDnsHint" class="hidden text-xs text-gray-500">Android alpha uses the phone's system or Private DNS setting. App-specific DNS is not available in this first build.</p>
+                        <div id="remoteTrustFields" class="hidden rounded-lg border border-gray-700 bg-gray-800/50 p-3">
+                            <label class="flex items-start gap-2 text-sm text-gray-300 cursor-pointer">
+                                <input type="checkbox" id="trustRemotePassword"
+                                    class="mt-0.5 rounded border-gray-600 bg-gray-800 text-vault-600 focus:ring-vault-500">
+                                <span>
+                                    <span id="trustRemoteDeviceLabel">Remember sign-in on this device</span>
+                                    <span id="trustRemoteDeviceDescription" class="block text-xs text-gray-500 mt-0.5">Save this password or API key with Windows DPAPI protection. Anyone using this Windows account can use this sign-in.</span>
+                                </span>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between gap-3 text-xs">
+                            <p id="remoteProfileHint" class="text-gray-500">Connection details are remembered after a successful sign-in.</p>
+                            <button type="button" id="forgetRemoteProfileBtn" onclick="forgetRemoteProfile()"
+                                class="hidden shrink-0 text-red-400 hover:text-red-300 transition-colors">Forget saved sign-in</button>
+                        </div>
+                        <p class="text-xs text-gray-500">The local app renders the UI. Mail and vault data stay on this server.</p>
+                    </div>
+                    <div class="mb-4">
+                        <label id="unlockSecretLabel" for="unlockPassword" class="block text-sm text-gray-400 mb-1">Master Password</label>
+                        <div class="relative">
+                            <input type="password" id="unlockPassword" placeholder="Enter master password" required
+                                class="w-full px-3 py-2 pr-10 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-vault-500 focus:ring-1 focus:ring-vault-500">
+                            <button type="button" onclick="togglePassword('unlockPassword')" aria-label="Toggle unlock password visibility" title="Toggle unlock password visibility" class="absolute right-3 top-2.5 text-gray-500 hover:text-gray-300">
+                                <i class="fas fa-eye text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" id="unlockBtn"
+                        class="w-full py-2.5 bg-vault-600 hover:bg-vault-700 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2">
+                        <i class="fas fa-lock-open"></i> Sign in
+                    </button>
+                </form>
+
+                <form id="createForm" class="hidden" onsubmit="handleCreate(event)">
+                    <div class="mb-4">
+                        <label class="block text-sm text-gray-400 mb-1">Vault Name</label>
+                        <input type="text" id="newVaultPath" placeholder="my-vault"
+                            class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-vault-500 focus:ring-1 focus:ring-vault-500">
+                        <p class="text-xs text-gray-600 mt-1">Just a name — no extension needed.</p>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm text-gray-400 mb-1">Master Password</label>
+                        <input type="password" id="createPassword" placeholder="Choose a strong password" required
+                            class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-vault-500 focus:ring-1 focus:ring-vault-500">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm text-gray-400 mb-1">Confirm Password</label>
+                        <input type="password" id="confirmPassword" placeholder="Confirm password" required
+                            class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-vault-500 focus:ring-1 focus:ring-vault-500">
+                    </div>
+                    <button type="submit" id="createBtn"
+                        class="w-full py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2">
+                        <i class="fas fa-plus-circle"></i> Create Vault
+                    </button>
+                </form>
+
+                <div id="lockError" class="hidden mt-4 p-3 bg-red-900/40 border border-red-800 rounded-lg text-red-300 text-sm"></div>
+            </div>
+            <p id="storageHint" class="text-center text-gray-600 text-xs mt-4">
+                <i class="fas fa-hard-drive mr-1"></i>
+                All changes are saved automatically to the encrypted vault file.
+            </p>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- MAIN APP                                                          -->
+    <!-- ================================================================= -->
+    <div id="mainApp" class="hidden flex flex-col h-full">
+
+        <!-- Top bar -->
+        <header id="appHeader" class="flex items-center justify-between px-4 py-2 bg-gray-900 border-b border-gray-800 shrink-0">
+            <div id="appBrand" class="flex items-center gap-3">
+                <img src="/static/brand/ogygia-lockup.svg" width="148" height="42" alt="Ogygia Mail Vault" class="ogygia-lockup brand-lockup-header">
+                <span id="clientAccessMode" class="text-xs text-gray-400" aria-live="polite"></span><span id="vaultFileName" class="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded"></span>
+            </div>
+            <div id="appActions" class="flex items-center gap-2">
+                <button data-permission="draft send" onclick="openComposer().catch(outboundFail)" title="New message" aria-label="New message" class="px-3 py-1.5 text-sm bg-vault-700 hover:bg-vault-600 rounded-lg"><i class="fas fa-pen"></i><span class="hidden sm:inline"> New message</span></button>
+                <!-- Account filter -->
+                <select data-permission="read draft send" id="accountFilter" onchange="handleAccountFilter(this.value).catch(outboundFail)"
+                    class="px-2 py-1.5 text-sm bg-gray-800 border border-gray-700 rounded-lg text-gray-300 focus:outline-none focus:border-vault-500">
+                    <option value="">All accounts</option>
+                </select>
+                <button data-permission="sync" onclick="syncNow()" id="syncBtn" title="Sync emails"
+                    class="px-3 py-1.5 text-sm bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors flex items-center gap-2">
+                    <i class="fas fa-sync-alt" id="syncIcon"></i>
+                    <span class="hidden sm:inline">Sync</span>
+                </button>
+                <button id="settingsButton" onclick="showSettings().catch(outboundFail)" title="Settings" aria-label="Settings"
+                    class="px-3 py-1.5 text-sm bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"><i class="fas fa-gear"></i></button>
+                <button onclick="lockVault()" title="Lock / sign out"
+                    class="px-3 py-1.5 text-sm bg-red-900/50 hover:bg-red-900 text-red-300 rounded-lg transition-colors flex items-center gap-2">
+                    <i class="fas fa-lock"></i>
+                    <span class="hidden sm:inline">Lock</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main content -->
+        <div class="flex flex-1 overflow-hidden">
+
+            <!-- Folder sidebar -->
+            <aside data-permission="read draft send" id="folderSidebar" class="w-52 bg-gray-900 border-r border-gray-800 flex-shrink-0 overflow-y-auto hidden lg:block">
+                <div class="p-3">
+                    <!-- Static system folders -->
+                    <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1 px-1">Folders</h3>
+                    <nav id="folderList" class="space-y-0.5 mb-1"></nav>
+
+                    <!-- Empty Trash button -->
+                    <button data-permission="purge" id="emptyTrashBtn" onclick="emptyTrash()" class="hidden w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-red-400 hover:text-red-300 hover:bg-red-900/20 transition-colors">
+                        <i class="fas fa-trash-can text-[10px]"></i> Empty Trash
+                    </button>
+                    <button data-owner-only id="showPhantomBtn" onclick="showPhantomEmails()" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-gray-500 hover:text-gray-300 hover:bg-gray-800 transition-colors">
+                        <i class="fas fa-ghost text-[10px]"></i> Show hidden items
+                    </button>
+
+                    <!-- New folder button (above Labels separator) -->
+                    <div class="pt-1">
+                        <button data-permission="write" onclick="showCreateFolderDialog()" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-gray-500 hover:text-vault-300 hover:bg-gray-800 transition-colors">
+                            <i class="fas fa-folder-plus text-[10px]"></i> New folder
+                        </button>
+                    </div>
+
+                    <!-- Separator + Labels accordion -->
+                    <div data-permission="read" class="border-t border-gray-800 pt-2 mt-2">
+                        <div class="flex justify-between items-center text-xs text-gray-500 uppercase mb-1">
+                            <span>Smart folders</span>
+                            <button data-permission="write" onclick="saveCurrentView()" title="Save current search" aria-label="Save current search"><i class="fas fa-plus"></i></button>
+                        </div>
+                        <nav id="savedViewsList" class="space-y-1"></nav>
+                    </div>
+                    <div data-permission="read" class="border-t border-gray-800 pt-2 mt-2" id="labelsSection">
+                        <button onclick="toggleLabelsSection()" class="w-full flex items-center justify-between px-1 py-1 text-xs font-semibold text-gray-500 uppercase tracking-wider hover:text-gray-300 transition-colors">
+                            <span>Labels</span>
+                            <i id="labelsChevron" class="fas fa-chevron-down text-[10px] transition-transform duration-200"></i>
+                        </button>
+                        <nav id="labelsList" class="space-y-0.5 mt-1"></nav>
+                        <button data-permission="write" onclick="showAddLabelDialog()" id="newLabelBtn"
+                            class="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-gray-500 hover:text-vault-300 hover:bg-gray-800 transition-colors mt-1">
+                            <i class="fas fa-tag text-[10px]"></i> New label
+                        </button>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Sidebar overlay for mobile -->
+            <div id="sidebarOverlay" onclick="closeMobileSidebar()"></div>
+
+            <!-- Email list -->
+            <div id="emailListPane" class="w-full sm:w-80 md:w-96 flex-shrink-0 border-r border-gray-800 flex flex-col bg-gray-950">
+                <div id="mailListControls" data-permission="read" class="p-2 border-b border-gray-800">
+                    <div class="relative">
+                        <i class="fas fa-search absolute left-3 top-2.5 text-gray-500 text-sm"></i>
+                        <input type="text" id="searchInput" placeholder="Search emails…"
+                            oninput="handleSearch(this.value)"
+                            class="w-full pl-9 pr-16 py-2 bg-gray-900 border border-gray-800 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-vault-500">
+                        <button id="searchScopeBtn" onclick="toggleSearchScope()" title="Search all folders"
+                            class="absolute right-2 top-1.5 px-1.5 py-1 text-xs rounded text-gray-600 hover:text-vault-400 hover:bg-gray-800 transition-colors">
+                            <i class="fas fa-globe"></i>
+                        </button>
+                    </div>
+                    <div class="mt-2 flex justify-between items-center">
+                        <button data-permission="read" onclick="showWorkspacePanel('search')" class="px-2 py-1 text-xs text-vault-400" title="Advanced search">Advanced</button>
+                        <button onclick="showExportMenu(event)" title="Export emails in current folder"
+                            class="px-2 py-1 text-xs bg-gray-900 border border-gray-800 rounded text-gray-500 hover:text-vault-400 hover:border-vault-500 transition-colors">
+                            <i class="fas fa-download mr-1"></i>Export
+                        </button>
+                        <select id="sortSelect" onchange="handleSortChange(this.value)" aria-label="Sort messages"
+                            class="px-2 py-1 text-xs bg-gray-900 border border-gray-800 rounded text-gray-400 focus:outline-none focus:border-vault-500">
+                            <option value="date_desc" selected>Newest first</option>
+                            <option value="date_asc">Oldest first</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="outboundListHeader" class="hidden p-3 border-b border-gray-800">
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 id="outboundListTitle" class="text-sm font-medium text-white"></h2>
+                        <button type="button" id="outboundRefresh" onclick="showOutboundList(currentOutboundView).catch(outboundFail)" class="px-3 py-2 text-xs bg-gray-800 rounded">Refresh</button>
+                    </div>
+                    <p id="outboundListSummary" class="mt-1 text-xs text-gray-400" role="status"></p>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2 border-b border-gray-800 lg:hidden">
+                    <button onclick="toggleSidebar()" aria-label="Toggle sidebar" title="Toggle sidebar" class="text-gray-400 hover:text-white">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <span id="currentFolderMobile" class="text-sm font-medium text-gray-300">INBOX</span>
+                    <span id="emailCount" class="text-xs text-gray-500"></span>
+                </div>
+                <div id="bulkActionBar" class="hidden border-b border-gray-800 bg-vault-900/10 px-3 py-1.5 flex items-center gap-1.5 shrink-0">
+                    <input type="checkbox" id="selectAllChk" onchange="selectAll(this.checked)"
+                        class="rounded border-gray-600 text-vault-500 bg-gray-800 mr-1">
+                    <span id="selectedCount" class="text-xs text-vault-300 flex-1">0 selected</span>
+                    <button data-permission="write" onclick="bulkMarkRead(true)" title="Mark read" class="p-1 text-gray-400 hover:text-blue-400 text-xs transition-colors"><i class="fas fa-envelope-open"></i></button>
+                    <button data-permission="write" onclick="bulkMarkRead(false)" title="Mark unread" class="p-1 text-gray-400 hover:text-blue-400 text-xs transition-colors"><i class="fas fa-envelope"></i></button>
+                    <button data-permission="write" onclick="bulkStar()" title="Star all" class="p-1 text-gray-400 hover:text-yellow-400 text-xs transition-colors"><i class="fas fa-star"></i></button>
+                    <button data-permission="write" onclick="bulkStar(false)" title="Unstar all" class="p-1 text-gray-400 hover:text-yellow-400 text-xs"><i class="far fa-star"></i></button>
+                    <button data-permission="write" onclick="bulkLabel(false)" title="Add label" class="p-1 text-gray-400 hover:text-vault-400 text-xs"><i class="fas fa-tag"></i></button>
+                    <button data-permission="write" onclick="bulkLabel(true)" title="Remove label" class="p-1 text-gray-400 hover:text-vault-400 text-xs"><i class="fas fa-tag-slash"></i></button>
+                    <button data-permission="write" onclick="bulkSpam()" title="Spam" class="p-1 text-gray-400 hover:text-orange-400 text-xs transition-colors"><i class="fas fa-circle-exclamation"></i></button>
+                    <button data-permission="write" onclick="bulkDelete()" title="Delete" class="p-1 text-gray-400 hover:text-red-400 text-xs transition-colors"><i class="fas fa-trash"></i></button>
+                    <button data-permission="write" onclick="showBulkMoveMenu(event)" title="Move to" class="p-1 text-gray-400 hover:text-vault-400 text-xs transition-colors"><i class="fas fa-folder-open"></i></button>
+                    <button onclick="clearSelection()" aria-label="Clear selection" title="Clear selection" class="p-1 text-gray-500 hover:text-white text-xs transition-colors ml-1"><i class="fas fa-times"></i></button>
+                </div>
+                <div id="workspaceNotice" class="hidden p-2 text-xs bg-gray-900 border-b border-gray-800" role="status">
+                    <span id="workspaceNoticeText"></span>
+                    <button onclick="loadEmails(); loadFolders(); loadLabels()" class="ml-2 text-vault-400">Refresh</button>
+                    <button id="workspaceUndoBtn" onclick="undoLastBulk()" class="hidden ml-2 text-vault-400">Undo</button>
+                    <button onclick="showWorkspacePanel('results')" class="ml-2 text-gray-400">Details</button>
+                </div>
+                <div id="emailList" class="flex-1 overflow-y-auto"></div>
+                <div id="paginationBar" class="hidden p-2 border-t border-gray-800 flex items-center justify-between gap-2">
+                    <button onclick="prevPage()" id="prevPageBtn" aria-label="Previous page" title="Previous page"
+                        class="px-2 py-1 text-xs rounded bg-gray-800 text-gray-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                    <span id="pageIndicator" class="text-xs text-gray-500 flex-1 text-center"></span>
+                    <select id="pageSizeSelect" onchange="changePageSize(this.value)" aria-label="Items per page"
+                        class="px-1 py-0.5 text-xs bg-gray-800 border border-gray-700 rounded text-gray-400 focus:outline-none focus:border-vault-500">
+                        <option value="25">25</option>
+                        <option value="50" selected>50</option>
+                        <option value="100">100</option>
+                    </select>
+                    <button onclick="nextPage()" id="nextPageBtn" aria-label="Next page" title="Next page"
+                        class="px-2 py-1 text-xs rounded bg-gray-800 text-gray-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
+                        <i class="fas fa-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Reading pane -->
+            <div id="readingPane" class="flex-1 flex flex-col bg-gray-950 overflow-hidden">
+                <div id="emptyReader" class="flex-1 flex items-center justify-center text-gray-600">
+                    <div class="text-center">
+                        <i class="fas fa-envelope-open text-4xl mb-3"></i>
+                        <p>Select an email to read</p>
+                    </div>
+                </div>
+                <div id="emailViewer" class="hidden flex-1 flex flex-col overflow-hidden slide-in">
+                    <div class="p-4 border-b border-gray-800 shrink-0">
+                        <div id="readerHeading" class="flex items-start justify-between mb-2">
+                            <div class="flex flex-1 items-start gap-2 min-w-0">
+                                <button id="mobileReaderBack" onclick="closeReader()" title="Back" class="p-1.5 mt-0.5 text-gray-400 hover:text-white transition-colors sm:hidden shrink-0">
+                                    <i class="fas fa-arrow-left"></i>
+                                </button>
+                                <h2 id="viewSubject" class="text-lg font-semibold text-white leading-tight">No email selected</h2>
+                            </div>
+                            <div id="readerActions" class="flex items-center gap-1 ml-4 shrink-0">
+                                <button data-permission="draft send" data-read-required onclick="composeFromCurrent('reply').catch(outboundFail)" title="Reply" aria-label="Reply" class="p-1.5 text-vault-300"><i class="fas fa-reply"></i></button>
+                                <button data-permission="draft send" data-read-required onclick="composeFromCurrent('reply_all').catch(outboundFail)" title="Reply all" aria-label="Reply all" class="p-1.5 text-vault-300"><i class="fas fa-reply-all"></i></button>
+                                <button data-permission="draft send" data-read-required onclick="composeFromCurrent('forward').catch(outboundFail)" title="Forward" aria-label="Forward" class="p-1.5 text-vault-300"><i class="fas fa-share"></i></button>
+                                <button data-permission="write" onclick="toggleReadStatus()" id="readBtn" title="Mark as unread"
+                                    class="p-1.5 text-gray-500 hover:text-blue-400 transition-colors">
+                                    <i class="fas fa-envelope"></i>
+                                </button>
+                                <button data-permission="write" onclick="toggleFlag()" id="flagBtn" title="Star"
+                                    class="p-1.5 text-gray-500 hover:text-yellow-400 transition-colors">
+                                    <i class="fas fa-star"></i>
+                                </button>
+                                <button data-permission="write" onclick="archiveCurrentEmail()" id="archiveBtn" title="Archive (remove from Inbox)"
+                                    class="p-1.5 text-gray-500 hover:text-green-400 transition-colors">
+                                    <i class="fas fa-box-archive"></i>
+                                </button>
+                                <button data-permission="write" onclick="showMoveToMenu(event)" title="Move to folder"
+                                    class="p-1.5 text-gray-500 hover:text-vault-400 transition-colors relative">
+                                    <i class="fas fa-folder-open"></i>
+                                </button>
+                                <button data-permission="write" onclick="markSpamCurrentEmail()" id="spamBtn" title="Mark as spam"
+                                    class="p-1.5 text-gray-500 hover:text-orange-400 transition-colors">
+                                    <i class="fas fa-circle-exclamation"></i>
+                                </button>
+                                <button data-permission="write" onclick="restoreCurrentEmail()" id="restoreBtn" title="Restore to Inbox"
+                                    class="hidden p-1.5 text-gray-500 hover:text-green-400 transition-colors">
+                                    <i class="fas fa-inbox"></i>
+                                </button>
+                                <button data-permission="write" onclick="showOpenLabelDialog()" title="Add/remove labels"
+                                    class="secondary-reader-action p-1.5 text-gray-500 hover:text-vault-400 transition-colors hidden sm:block">
+                                    <i class="fas fa-tag"></i>
+                                </button>
+                                <button onclick="showRawHeaders()" title="View raw headers / metadata"
+                                    class="secondary-reader-action p-1.5 text-gray-500 hover:text-purple-400 transition-colors hidden sm:block">
+                                    <i class="fas fa-code"></i>
+                                </button>
+                                <button data-permission="write" onclick="deleteCurrentEmail()" id="deleteBtn" title="Delete (move to Trash)"
+                                    class="p-1.5 text-gray-500 hover:text-red-400 transition-colors">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                <button id="mobileReaderClose" onclick="closeReader()" title="Close" class="p-1.5 text-gray-500 hover:text-white transition-colors sm:hidden">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3 text-sm">
+                            <div class="w-8 h-8 rounded-full bg-vault-700/40 flex items-center justify-center text-vault-300 font-semibold text-xs" id="viewAvatar"></div>
+                            <div>
+                                <div id="viewSender" class="text-gray-300"></div>
+                                <div class="flex items-center gap-2">
+                                    <span id="viewDate" class="text-xs text-gray-500"></span>
+                                    <span id="viewAccountBadge" class="text-xs px-1.5 py-0.5 rounded bg-gray-800 text-gray-400"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="viewRecipients" class="text-xs text-gray-500 mt-1"></div>
+                        <!-- Labels chips -->
+                        <div id="viewLabels" class="hidden mt-1.5 flex flex-wrap gap-1"></div>
+                        <!-- Thread navigation bar -->
+                        <div id="viewThreadBar" class="hidden mt-1.5">
+                            <button onclick="showEmailThread()" aria-label="Show email thread" title="Show email thread" class="flex items-center gap-1.5 text-xs text-vault-400 hover:text-vault-300 transition-colors">
+                                <i class="fas fa-comments text-[10px]"></i>
+                                <span id="viewThreadCount"></span>
+                            </button>
+                        </div>
+                        <div id="attachmentsBar" class="hidden mt-3 flex flex-wrap gap-2"></div>
+                    </div>
+                    <div id="emailBody" class="flex-1 overflow-y-auto p-4">
+                        <!-- Images blocked notice -->
+                        <div id="imagesBlockedBar" class="hidden mb-2 flex items-center justify-between px-3 py-1.5 bg-yellow-900/30 border border-yellow-800/50 rounded text-xs text-yellow-400">
+                            <span><i class="fas fa-image mr-1"></i> Remote images blocked for security.</span>
+                            <button data-permission="read" onclick="loadImages()" class="px-2 py-0.5 bg-yellow-800/50 hover:bg-yellow-700/50 rounded text-yellow-300 transition-colors ml-2 shrink-0">Load images</button>
+                        </div>
+                        <iframe id="emailIframe" title="Email content" class="w-full border-0 rounded" sandbox="allow-same-origin"
+                            style="min-height: 300px;" referrerpolicy="no-referrer"></iframe>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active sync progress -->
+        <section id="syncProgressPanel" role="status" aria-live="polite"
+            class="hidden px-4 py-2 bg-gray-900 border-t border-gray-800 shrink-0">
+            <div class="flex items-center justify-between gap-3 mb-1">
+                <span id="syncProgressSummary" class="text-xs font-medium text-gray-200 truncate">Preparing sync…</span>
+                <span id="syncProgressTiming" class="text-xs text-gray-400 shrink-0"></span>
+            </div>
+            <div class="h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                <div id="syncProgressBar" class="h-full bg-vault-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div id="syncProgressDetail" class="mt-1 text-[11px] text-gray-500 truncate"></div>
+            <div id="syncIdentityWarning" class="hidden mt-2 text-xs text-yellow-400 whitespace-pre-wrap"></div>
+            <div class="flex gap-3 mt-2 text-xs">
+                <button data-permission="sync" id="stopSyncBtn" onclick="stopWorkspaceJob()" class="hidden text-red-300">Stop after current message</button>
+                <button data-permission="sync" id="retrySyncBtn" onclick="retryWorkspaceJob()" class="hidden text-vault-300">Retry</button>
+                <button onclick="showWorkspacePanel('sync')" class="text-gray-400">Sync history</button>
+            </div>
+        </section>
+
+        <!-- Status bar -->
+        <footer class="flex items-center justify-between px-4 py-1 bg-gray-900 border-t border-gray-800 text-xs text-gray-500 shrink-0">
+            <span id="statusText">Ready</span>
+            <a href="/static/terms.txt" target="_blank" rel="noopener" class="hover:underline">Licenses</a>
+            <span id="syncStatus"></span>
+        </footer>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- ACCOUNTS PANEL MODAL                                              -->
+    <!-- ================================================================= -->
+    <div id="accountFormHome" class="hidden">
+            <!-- Add/Edit account form -->
+            <div id="accountFormWrap" class="hidden mt-4 bg-gray-800 rounded-lg p-4 border border-gray-700">
+                <h4 id="accountFormTitle" class="text-sm font-semibold text-white mb-3">New Account</h4>
+                <form id="accountImapForm" onsubmit="saveAccount(event)" class="space-y-3">
+                    <input type="hidden" id="acctEditId" value="">
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Display Name</label>
+                        <input type="text" id="acctName" placeholder="e.g. Personal Gmail"
+                            class="w-full px-3 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="col-span-2">
+                            <label class="block text-xs text-gray-400 mb-1">IMAP Host</label>
+                            <input type="text" id="acctHost" placeholder="imap.gmail.com" required
+                                class="w-full px-3 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Port</label>
+                            <input type="number" id="acctPort" value="993"
+                                class="w-full px-3 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Email / Username</label>
+                        <input type="text" id="acctUser" placeholder="you@example.com" required
+                            class="w-full px-3 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Password / App Password</label>
+                        <input type="password" id="acctPass" placeholder="App-specific password"
+                            class="w-full px-3 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                    </div>
+                    <label class="flex items-center gap-2 text-sm text-gray-400">
+                        <input type="checkbox" id="acctSsl" checked class="rounded border-gray-600">
+                        Use SSL/TLS
+                    </label>
+
+                    <div class="border-t border-gray-700 pt-3 mt-3">
+                        <h5 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Sync Settings</h5>
+                        <div class="mb-3">
+                            <label class="block text-xs text-gray-400 mb-1">Max emails to fetch</label>
+                            <div class="flex items-center gap-2">
+                                <input type="number" id="acctMaxMessages" value="200" min="0" step="50"
+                                    class="w-24 px-3 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                                <span class="text-xs text-gray-500">0 = all emails</span>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="block text-xs text-gray-400 mb-1">Folders to sync</label>
+                            <div class="flex items-center gap-2">
+                                <input type="text" id="acctSyncFolders" placeholder="INBOX"
+                                    class="flex-1 px-3 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                                <button data-permission="sync" type="button" onclick="detectRemoteFolders()" title="Detect folders from server"
+                                    class="px-2 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded text-xs transition-colors">
+                                    <i class="fas fa-rotate"></i> Detect
+                                </button>
+                            </div>
+                            <span class="text-xs text-gray-500">Comma-separated. Empty = INBOX only. E.g. INBOX,Sent,[Gmail]/All Mail</span>
+                        </div>
+                        <h5 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">After Sync — Server Actions</h5>
+                        <p class="text-xs text-gray-500 mb-2">What should happen to emails on the server after they are downloaded? Default: do nothing.</p>
+                        <label class="flex items-center gap-2 text-sm text-gray-400 mb-1">
+                            <input type="checkbox" id="acctMarkRead" class="rounded border-gray-600">
+                            Mark as read on server
+                        </label>
+                        <label class="flex items-center gap-2 text-sm text-gray-400">
+                            <input type="checkbox" id="acctArchive" class="rounded border-gray-600">
+                            Archive on server (move downloaded messages)
+                        </label>
+                        <label class="block text-xs text-gray-400">Archive mailbox fallback
+                            <input id="acctArchiveMailbox" type="text" placeholder="Use server archive role"
+                                class="mt-1 w-full px-3 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm">
+                        </label>
+                    </div>
+
+                    <p id="accountSaveStatus" role="status" aria-live="polite" class="text-xs text-gray-300"></p>
+                    <div class="flex gap-2 pt-2">
+                        <button type="submit"
+                            class="flex-1 py-2 bg-vault-600 hover:bg-vault-700 text-white rounded text-sm font-medium transition-colors">
+                            Save IMAP settings
+                        </button>
+                        <button type="button" onclick="hideAccountForm()"
+                            class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded text-sm transition-colors">
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+    </div>
+
+    <div id="accountsModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+        <div class="bg-gray-900 rounded-xl border border-gray-700 w-full max-w-lg mx-4 p-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-white"><i class="fas fa-at mr-2 text-vault-400"></i>Email Accounts</h3>
+                <button onclick="closeAccountsModal()" aria-label="Close accounts panel" title="Close accounts panel" class="text-gray-400 hover:text-white">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <!-- Account list -->
+            <div id="accountList" class="space-y-2 mb-4"></div>
+
+            <!-- Add new account button -->
+            <button data-owner-only onclick="showAccountForm().catch(outboundFail)" id="addAccountBtn"
+                class="w-full py-2 border-2 border-dashed border-gray-700 hover:border-vault-500 text-gray-400 hover:text-vault-400 rounded-lg text-sm transition-colors flex items-center justify-center gap-2">
+                <i class="fas fa-plus"></i> Add Account
+            </button>
+
+            <!-- API Keys section -->
+            <div class="border-t border-gray-700 mt-4 pt-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h4 class="text-sm font-semibold text-white"><i class="fas fa-key mr-1 text-vault-400"></i> API Keys</h4>
+                    <button data-permission="manage_keys" onclick="showCreateApiKeyForm()" class="text-xs text-vault-400 hover:text-vault-300">
+                        <i class="fas fa-plus mr-1"></i>New Key
+                    </button>
+                </div>
+                <p class="text-xs text-gray-500 mb-2">API keys give clients access to the permitted Ogygia functions and email accounts.</p>
+                <div id="apiKeyList" class="space-y-2 mb-3"></div>
+
+                <!-- Create API key form -->
+                <div id="apiKeyFormWrap" class="hidden bg-gray-800 rounded-lg p-3 border border-gray-700 mb-2">
+                    <div class="space-y-2">
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Key Name</label>
+                            <input type="text" id="apiKeyName" placeholder="e.g. OpenClaw Agent"
+                                class="w-full px-3 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Permissions</label>
+                            <div class="flex items-center gap-4">
+                                <label class="flex items-center gap-1.5 text-sm text-gray-400">
+                                    <input type="checkbox" id="apiKeyPermRead" checked class="rounded border-gray-600"> Read
+                                </label>
+                                <label class="flex items-center gap-1.5 text-sm text-gray-400">
+                                    <input type="checkbox" id="apiKeyPermSync" class="rounded border-gray-600"> Sync
+                                </label>
+                                <label class="flex items-center gap-1.5 text-sm text-gray-400">
+                                    <input type="checkbox" id="apiKeyPermWrite" class="rounded border-gray-600"> Write
+                                </label>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Allowed Accounts</label>
+                            <input type="text" id="apiKeyAccounts" placeholder="All accounts (leave empty)"
+                                class="w-full px-3 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                            <span class="text-xs text-gray-500">Comma-separated account IDs, or empty for all</span>
+                        </div>
+                        <div class="flex gap-2 pt-1">
+                            <button data-permission="manage_keys" onclick="createApiKey()" class="px-3 py-1.5 bg-vault-600 hover:bg-vault-700 text-white rounded text-sm transition-colors">Create</button>
+                            <button onclick="document.getElementById('apiKeyFormWrap').classList.add('hidden')" class="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded text-sm transition-colors">Cancel</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Newly created key display -->
+                <div id="apiKeyCreated" class="hidden bg-green-900/20 border border-green-700 rounded-lg p-3 mb-2">
+                    <p class="text-xs text-green-400 font-semibold mb-1">API Key Created — copy it now, it won't be shown again:</p>
+                    <code id="apiKeyValue" class="block text-sm text-green-300 bg-gray-900 rounded px-2 py-1 break-all select-all"></code>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- CHANGE MASTER PASSWORD MODAL                                     -->
+    <!-- ================================================================= -->
+    <div id="changePasswordModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+        <div class="bg-gray-900 rounded-xl border border-gray-700 w-full max-w-sm mx-4 p-5">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-semibold text-white"><i class="fas fa-key mr-2 text-vault-400"></i>Change Master Password</h3>
+                <button onclick="closeModal('changePasswordModal')" aria-label="Close change password dialog" title="Close change password dialog" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            <p class="text-xs text-gray-500 mb-4">The vault stays open while the password is updated. Existing API keys remain valid.</p>
+            <form onsubmit="handleChangePassword(event)">
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Current Master Password</label>
+                        <input type="password" id="currentMasterPassword" placeholder="Enter current password" required
+                            class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white text-sm placeholder-gray-500 focus:outline-none focus:border-vault-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">New Master Password</label>
+                        <input type="password" id="newMasterPassword" placeholder="Choose a new password" required
+                            class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white text-sm placeholder-gray-500 focus:outline-none focus:border-vault-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Confirm New Password</label>
+                        <input type="password" id="confirmMasterPassword" placeholder="Confirm new password" required
+                            class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white text-sm placeholder-gray-500 focus:outline-none focus:border-vault-500">
+                    </div>
+                    <div id="changePasswordError" class="hidden p-2.5 rounded-lg bg-red-900/40 border border-red-800 text-sm text-red-300"></div>
+                    <div class="flex gap-2 pt-1">
+                        <button type="submit" id="changePasswordBtn"
+                            class="flex-1 py-2 bg-vault-600 hover:bg-vault-700 text-white rounded-lg text-sm font-medium transition-colors">
+                            Change Password
+                        </button>
+                        <button type="button" onclick="closeModal('changePasswordModal')"
+                            class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-lg text-sm transition-colors">
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- RAW HEADERS MODAL                                                -->
+    <!-- ================================================================= -->
+    <div id="rawHeadersModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+        <div class="bg-gray-900 rounded-xl border border-gray-700 w-full max-w-2xl mx-4 p-5 max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between mb-3 shrink-0">
+                <h3 class="text-lg font-semibold text-white"><i class="fas fa-code mr-2 text-purple-400"></i>Email Metadata</h3>
+                <button onclick="closeModal('rawHeadersModal')" aria-label="Close email metadata dialog" title="Close email metadata dialog" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="rawHeadersContent" class="overflow-y-auto flex-1 space-y-3 text-xs font-mono"></div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- THREAD VIEW MODAL                                                 -->
+    <!-- ================================================================= -->
+    <div id="threadModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+        <div class="bg-gray-900 rounded-xl border border-gray-700 w-full max-w-2xl mx-4 p-5 max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between mb-3 shrink-0">
+                <h3 class="text-lg font-semibold text-white"><i class="fas fa-comments mr-2 text-vault-400"></i>Email Thread</h3>
+                <button onclick="closeModal('threadModal')" aria-label="Close email thread dialog" title="Close email thread dialog" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="threadContent" class="overflow-y-auto flex-1 space-y-2"></div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- MOVE TO FOLDER POPUP                                              -->
+    <!-- ================================================================= -->
+    <div id="moveToMenu" class="hidden fixed bg-gray-800 border border-gray-700 rounded-lg shadow-xl z-50 py-1 w-44">
+        <div class="px-3 py-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Move to</div>
+        <div id="moveToList"></div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- EXPORT MENU POPUP                                                 -->
+    <!-- ================================================================= -->
+    <div id="exportMenu" class="hidden fixed bg-gray-800 border border-gray-700 rounded-lg shadow-xl z-50 py-1 w-48">
+        <div class="px-3 py-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Export folder as</div>
+        <button data-permission="read" onclick="doExport('mbox')" class="w-full text-left px-4 py-1.5 text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2">
+            <i class="fas fa-file text-[10px] text-gray-500"></i> .mbox file
+        </button>
+        <button data-permission="read" onclick="doExport('eml')" class="w-full text-left px-4 py-1.5 text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2">
+            <i class="fas fa-file-zipper text-[10px] text-gray-500"></i> .eml files (zip)
+        </button>
+        <button data-permission="read" onclick="doExport('txt')" class="w-full text-left px-4 py-1.5 text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2">
+            <i class="fas fa-file-lines text-[10px] text-gray-500"></i> .txt + attachments (zip)
+        </button>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- PHANTOM EMAILS MODAL                                              -->
+    <!-- ================================================================= -->
+    <div id="phantomModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+        <div class="bg-gray-900 rounded-xl border border-gray-700 w-full max-w-2xl mx-4 p-5 max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between mb-3 shrink-0">
+                <h3 class="text-lg font-semibold text-white"><i class="fas fa-ghost mr-2 text-gray-400"></i>Hidden Items (Phantom Emails)</h3>
+                <button onclick="closeModal('phantomModal')" aria-label="Close hidden items dialog" title="Close hidden items dialog" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            <p class="text-xs text-gray-500 mb-3">These emails are removed to free space but their synced status is kept — they won't be re-downloaded. You can hard-delete them to allow re-sync.</p>
+            <div id="phantomList" class="overflow-y-auto flex-1 space-y-2"></div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- NEW FOLDER DIALOG                                                 -->
+    <!-- ================================================================= -->
+    <div id="newFolderModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+        <div class="bg-gray-900 rounded-xl border border-gray-700 w-full max-w-sm mx-4 p-5">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-semibold text-white"><i class="fas fa-folder-plus mr-2 text-vault-400"></i>New Folder</h3>
+                <button onclick="closeModal('newFolderModal')" aria-label="Close new folder dialog" title="Close new folder dialog" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            <input type="text" id="newFolderName" placeholder="Folder name…"
+                class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white text-sm placeholder-gray-500 focus:outline-none focus:border-vault-500 mb-3">
+            <div class="flex gap-2">
+                <button data-permission="write" onclick="createFolder()" class="flex-1 py-2 bg-vault-600 hover:bg-vault-700 text-white rounded-lg text-sm font-medium transition-colors">Create</button>
+                <button onclick="closeModal('newFolderModal')" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-lg text-sm transition-colors">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- FILTERS / RULES MODAL                                            -->
+    <!-- ================================================================= -->
+    <div id="filtersModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+        <div class="bg-gray-900 rounded-xl border border-gray-700 w-full max-w-2xl mx-4 p-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-white"><i class="fas fa-filter mr-2 text-vault-400"></i>Filters &amp; Rules</h3>
+                <button onclick="closeModal('filtersModal')" aria-label="Close filters and rules dialog" title="Close filters and rules dialog" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            <p class="text-xs text-gray-500 mb-4">Enabled rules run in order on new imports. Matching label rules accumulate. Preview before applying rules to existing mail.</p>
+
+            <div id="filterList" class="space-y-2 mb-4"></div>
+
+            <button data-permission="write" onclick="showFilterForm()" id="addFilterBtn"
+                class="w-full py-2 border-2 border-dashed border-gray-700 hover:border-vault-500 text-gray-400 hover:text-vault-400 rounded-lg text-sm transition-colors flex items-center justify-center gap-2">
+                <i class="fas fa-plus"></i> Add Rule
+            </button>
+
+            <div id="filterFormWrap" class="hidden mt-4 bg-gray-800 rounded-lg p-4 border border-gray-700">
+                <h4 id="filterFormTitle" class="text-sm font-semibold text-white mb-3">New Rule</h4>
+                <form onsubmit="saveFilter(event)" class="space-y-3">
+                    <input type="hidden" id="filterEditId" value="">
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Rule name</label>
+                        <input type="text" id="filterName" placeholder="e.g. Move newsletters"
+                            class="w-full px-3 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Field</label>
+                            <select id="filterField" class="w-full px-2 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                                <option value="sender">Sender</option>
+                                <option value="subject">Subject</option>
+                                <option value="recipients">Recipients</option>
+                                <option value="body">Body</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Condition</label>
+                            <select id="filterOp" class="w-full px-2 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                                <option value="contains">contains</option>
+                                <option value="not_contains">not contains</option>
+                                <option value="starts_with">starts with</option>
+                                <option value="ends_with">ends with</option>
+                                <option value="equals">equals</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Value</label>
+                            <input type="text" id="filterValue" placeholder="text…"
+                                class="w-full px-2 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Action</label>
+                            <select id="filterAction" onchange="updateFilterActionValue()" class="w-full px-2 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                                <option value="move">Move to folder</option>
+                                <option value="label">Apply label</option>
+                                <option value="mark_read">Mark as read</option>
+                                <option value="mark_flagged">Star / flag</option>
+                            </select>
+                        </div>
+                        <div id="filterActionValueWrap">
+                            <label class="block text-xs text-gray-400 mb-1">Folder / label</label>
+                            <input type="text" id="filterActionValue" placeholder="e.g. Newsletters"
+                                class="w-full px-2 py-1.5 bg-gray-900 border border-gray-700 rounded text-white text-sm focus:outline-none focus:border-vault-500">
+                        </div>
+                    </div>
+                    <div class="flex gap-2 pt-1">
+                        <button type="submit" class="flex-1 py-2 bg-vault-600 hover:bg-vault-700 text-white rounded text-sm font-medium transition-colors">Save Rule</button>
+                        <button type="button" onclick="hideFilterForm()" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded text-sm transition-colors">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- ADD LABEL MODAL                                                  -->
+    <!-- ================================================================= -->
+    <div id="addLabelModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+        <div class="bg-gray-900 rounded-xl border border-gray-700 w-full max-w-sm mx-4 p-5">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-semibold text-white"><i class="fas fa-tag mr-2 text-vault-400"></i>Labels</h3>
+                <button onclick="closeModal('addLabelModal')" aria-label="Close labels dialog" title="Close labels dialog" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            <!-- Applied labels with remove buttons -->
+            <div id="addLabelChips" class="flex flex-wrap gap-1.5 mb-3 min-h-6"></div>
+            <!-- Existing labels to click -->
+            <div id="addLabelSuggestions" class="flex flex-wrap gap-1.5 mb-3"></div>
+            <!-- New label input -->
+            <div class="flex gap-2">
+                <input type="text" id="addLabelInput" placeholder="Type label name…"
+                    class="flex-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white text-sm placeholder-gray-500 focus:outline-none focus:border-vault-500">
+                <button data-permission="write" onclick="applyLabelToEmail()" class="px-3 py-2 bg-vault-600 hover:bg-vault-700 text-white rounded-lg text-sm font-medium transition-colors">Add</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- JAVASCRIPT                                                        -->
+    <!-- ================================================================= -->
+    <!-- BUILD:JS -->
+</body>
+</html>

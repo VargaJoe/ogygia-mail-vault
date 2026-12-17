@@ -1,0 +1,55 @@
+@import "tailwindcss" source(none);
+@config "../../../tailwind.config.js";
+@source "./**/*.html";
+@source "./js";
+
+/* Preserve the existing form defaults while using Tailwind 4's compiler. */
+@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button {
+    border-color: theme(colors.gray.200, currentColor);
+  }
+
+  input::placeholder, textarea::placeholder {
+    color: theme(colors.gray.400);
+    opacity: 1;
+  }
+
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Existing templates use outline-none for an accessible transparent outline. */
+@layer utilities {
+  .focus\:outline-none:focus {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+}
+
+/* Configuration remains one scrollable surface on narrow screens. */
+.settings-dialog { height: min(850px, 92dvh); }
+.settings-tabs { display:flex; overflow-x:auto; gap:.4rem; padding:.6rem; flex-shrink:0; border-bottom:1px solid #374151; }
+.settings-tabs [role=tab] { white-space:nowrap; min-height:48px; flex-shrink:0; }
+.settings-tabs [aria-selected=true], #workspaceTabs [aria-pressed=true] { background:#396985; color:white; outline:2px solid #81b3ca; outline-offset:-2px; }
+.settings-content { overflow-y:auto; min-height:0; flex:1; padding:1.25rem; }
+.settings-panel button, .settings-panel select, .settings-panel input:not([type=checkbox]):not([type=hidden]), .settings-dialog header button { min-height:48px; }
+.settings-panel button { min-width:48px; }
+.settings-panel label:has(input[type=checkbox]) { min-height:48px; display:flex; align-items:center; }
+.settings-panel label:has(input[type=checkbox]) input { flex-shrink:0; }
+.settings-panel input, .settings-panel select, .settings-panel textarea { max-width:100%; }
+.settings-panel { min-width:0; overflow-wrap:anywhere; }
+@media (max-width:640px) {
+    .settings-overlay { padding:0; }
+    .settings-dialog { height:100dvh; max-height:100dvh; border-radius:0; }
+    .settings-content { padding:1rem; }
+}
+
+/* A narrow browser reader gives the subject its own row above mail actions. */
+@media (max-width:639px) {
+    body:not(.android-client) #readerHeading { flex-wrap:wrap; gap:.5rem; }
+    body:not(.android-client) #readerHeading > div:first-child { flex-basis:100%; min-width:0; }
+    body:not(.android-client) #readerActions { margin-left:0; max-width:100%; overflow-x:auto; }
+    body:not(.android-client) #readerActions button { flex-shrink:0; }
+    body:not(.android-client) #viewSubject { overflow-wrap:anywhere; }
+}
