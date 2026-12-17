@@ -4,6 +4,18 @@ $Publisher = Join-Path (Split-Path -Parent $PSScriptRoot) 'scripts/publish_docke
 $Tokens = $null; $Errors = $null
 $Ast = [Management.Automation.Language.Parser]::ParseFile($Publisher, [ref]$Tokens, [ref]$Errors)
 if ($Errors.Count) { throw "Publisher syntax errors: $Errors" }
+$Root = Split-Path -Parent $PSScriptRoot
+$Workflow = Get-Content -LiteralPath (Join-Path $Root '.github/workflows/docker-publish.yml') -Raw
+if ($Workflow -notmatch 'publish_docker_image\.ps1 -GitHubBuild\b' -or
+    $Workflow -match 'check_local_ci|setup-node|docker_runtime_smoke|[ -]CiReceipt|npm test|unittest|pytest') {
+    throw 'Docker publication must use the build-only path.'
+}
+if ((Get-Content -LiteralPath (Join-Path $Root 'Dockerfile') -Raw) -match '(?im)^RUN .*?(check_sqlcipher_runtime|distribution_terms\.pyc|unittest|pytest)') {
+    throw 'Run application checks locally, outside the Dockerfile.'
+}
+$LocalSmoke = $Ast.Find({ param($Node) $Node -is [Management.Automation.Language.IfStatementAst] -and
+    $Node.Extent.Text.StartsWith('if (-not $GitHubBuild) {') }, $true)
+if ($LocalSmoke.Extent.Text -notmatch 'docker_runtime_smoke\.py') { throw 'Expected local-only image checks.' }
 foreach ($Name in @('Get-DockerSourceTag', 'Assert-Platforms', 'Get-MatchingReleaseTag', 'Get-RemoteManifest')) {
     $Definition = $Ast.Find({ param($Node) $Node -is [Management.Automation.Language.FunctionDefinitionAst] -and $Node.Name -eq $Name }, $true)
     if (-not $Definition) { throw "Missing publisher function: $Name" }

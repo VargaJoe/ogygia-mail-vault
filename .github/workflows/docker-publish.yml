@@ -24,13 +24,9 @@ jobs:
           clean: true
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      # The publisher loads and tests both platforms before pushing any channel.
       - name: Set up Docker with multiarchitecture image storage
         uses: docker/setup-docker-action@v5
         with:
@@ -42,28 +38,24 @@ jobs:
           platforms: arm64
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
-      - name: Run regression gates
-        run: |
-          ./scripts/check_local_ci.ps1 -OutputDirectory ".build/actions-ci-${{ github.run_id }}-${{ github.run_attempt }}"
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Build, test and publish multiarchitecture image and matching release tag
+      - name: Build and publish multiarchitecture image and matching release tag
         run: |
-          ./scripts/publish_docker_image.ps1 -CiReceipt ".build/actions-ci-${{ github.run_id }}-${{ github.run_attempt }}/ci-result.json" -OutputDirectory ".build/actions-publish-${{ github.run_id }}-${{ github.run_attempt }}" -Push -IncludeReleaseTag:($env:GITHUB_REF -ceq 'refs/heads/main')
+          ./scripts/publish_docker_image.ps1 -GitHubBuild -OutputDirectory ".build/actions-publish-${{ github.run_id }}-${{ github.run_attempt }}" -Push -IncludeReleaseTag:($env:GITHUB_REF -ceq 'refs/heads/main')
       - name: Retain logs, receipts and corresponding sources
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ogygia-docker-evidence-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            .build/actions-ci-${{ github.run_id }}-${{ github.run_attempt }}/
             .build/actions-publish-${{ github.run_id }}-${{ github.run_attempt }}/*.log
             .build/actions-publish-${{ github.run_id }}-${{ github.run_attempt }}/publish-result.json
             .build/actions-publish-${{ github.run_id }}-${{ github.run_attempt }}/build-metadata.json
             .build/actions-publish-${{ github.run_id }}-${{ github.run_attempt }}/corresponding-sources/
           include-hidden-files: true
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: warn

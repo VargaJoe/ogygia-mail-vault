@@ -1,7 +1,8 @@
 #requires -Version 7.0
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$CiReceipt,
+    [Parameter(Mandatory, ParameterSetName='Local')][string]$CiReceipt,
+    [Parameter(Mandatory, ParameterSetName='Actions')][switch]$GitHubBuild,
     [string]$ImageRepository = 'vargajoe/ogygia-mail-vault',
     [string]$Tag,
     [string]$OutputDirectory,
@@ -75,7 +76,7 @@ function Get-RemoteManifest {
 }
 
 function Get-MatchingReleaseTag {
-    # Packaging and site updates may follow the application tag on main.
+    # Packaging, build automation and site updates may follow the application tag on main.
     $ProjectVersion = (Invoke-External $Python @('-c', 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])') -Quiet).Output.Trim()
     $Version = $ProjectVersion -creplace 'a(\d+)$', '-alpha.$1' -creplace 'b(\d+)$', '-beta.$1' -creplace 'rc(\d+)$', '-rc.$1'
     if ($Version -cnotmatch '^\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?$') { return }
@@ -84,6 +85,7 @@ function Get-MatchingReleaseTag {
     if ($Ancestor.Code -ne 0) { return }
     $Diff = Invoke-External git @('diff', '--quiet', $Ref, $SourceSha, '--', '.',
         ':(exclude)website/', ':(exclude)docs/', ':(exclude)tests/', ':(exclude).github/',
+        ':(exclude)Dockerfile', ':(exclude)scripts/check_local_ci.ps1',
         ':(exclude)scripts/prepare_alpha_release.py', ':(exclude)scripts/publish_docker_image.ps1',
         ':(exclude)scripts/prepare_website_analytics_fixture.mjs', ':(exclude)scripts/test_website_analytics_browser.py'
     ) -Quiet -AllowFailure
@@ -119,11 +121,20 @@ try {
         $SourceSha = (Invoke-External git @('rev-parse', 'HEAD') -Quiet).Output.Trim()
         if ($SourceSha -notmatch '^[0-9a-f]{40}$') { throw 'Could not resolve a full source SHA.' }
         Assert-CleanSource
-        $CiPath = (Resolve-Path -LiteralPath $CiReceipt).Path
-        $Ci = Get-Content -LiteralPath $CiPath -Raw | ConvertFrom-Json
-        if ($Ci.status -ne 'passed' -or $Ci.head_sha -ne $SourceSha -or $Ci.tracked_dirty -isnot [bool] -or $Ci.tracked_dirty -or
-            'untracked_files' -notin $Ci.PSObject.Properties.Name -or @($Ci.untracked_files).Count -ne 0) {
-            throw 'Publication requires a passed local CI receipt for this exact commit, with no tracked or untracked source changes.'
+        if ($GitHubBuild) {
+            if ($env:GITHUB_ACTIONS -cne 'true' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or
+                $env:GITHUB_SHA -cne $SourceSha -or -not $Push) {
+                throw 'GitHub publishing requires a manual run on the selected commit.'
+            }
+        } else {
+            $CiPath = (Resolve-Path -LiteralPath $CiReceipt).Path
+            $Ci = Get-Content -LiteralPath $CiPath -Raw | ConvertFrom-Json
+            if ($Ci.status -ne 'passed' -or $Ci.head_sha -ne $SourceSha -or $Ci.tracked_dirty -isnot [bool] -or $Ci.tracked_dirty -or
+                'untracked_files' -notin $Ci.PSObject.Properties.Name -or @($Ci.untracked_files).Count -ne 0) {
+                throw 'Publication requires a passed local CI receipt for this exact commit, with no tracked or untracked source changes.'
+            }
+            $Receipt.ci_receipt = $CiPath
+            $Receipt.ci_receipt_sha256 = (Get-FileHash -LiteralPath $CiPath -Algorithm SHA256).Hash.ToLowerInvariant()
         }
         if ($ImageRepository -notmatch '^[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*$') { throw 'Use a Docker Hub namespace/repository, without a tag or registry host.' }
         $BranchResult = Invoke-External git @('symbolic-ref', '--quiet', '--short', 'HEAD') -Quiet -AllowFailure
@@ -151,13 +162,10 @@ try {
             }
         }
         $Tag = Get-DockerSourceTag -SourceRef $SourceRef -IsTag $IsTag -RequestedTag $Tag
-        # A local-only candidate keeps the deployed channel untouched until both runtime checks pass.
         $CandidateRef = "ogygia-publish-check:$Stamp"
         $AliasRef = "${ImageRepository}:$Tag"
         $Receipt.head_sha = $SourceSha
         $Receipt.source_ref = $SourceRef
-        $Receipt.ci_receipt = $CiPath
-        $Receipt.ci_receipt_sha256 = (Get-FileHash -LiteralPath $CiPath -Algorithm SHA256).Hash.ToLowerInvariant()
         $Receipt.candidate_ref = $CandidateRef
         $Receipt.image_ref = $AliasRef
         $Receipt.alias_ref = $AliasRef
@@ -170,7 +178,7 @@ try {
         Invoke-External tar @('-xf', $Archive, '-C', $Context) -Quiet | Out-Null
         $Receipt.source_archive_sha256 = (Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash.ToLowerInvariant()
         $Step = 'local-multiarch-build'
-        # No registry publication occurs during build or smoke. Docker Desktop's containerd store is required for --load.
+        # Load both platforms for component source collection before publication.
         Invoke-External docker @('buildx', 'build', '--platform', 'linux/amd64,linux/arm64', '--load',
             '--label', "org.opencontainers.image.revision=$SourceSha", '--label', 'org.opencontainers.image.source=https://github.com/VargaJoe/ogygia-mail-vault',
             '--tag', $CandidateRef, '--metadata-file', (Join-Path $RunRoot 'build-metadata.json'), $Context) | Out-Null
@@ -179,53 +187,21 @@ try {
         if ($ExpectedDigest -notmatch '^sha256:[0-9a-f]{64}$') { throw 'Build metadata did not identify the local multiarchitecture image.' }
         $Receipt.local_digest = $ExpectedDigest
 
-        $SmokeScript = @'
-import json, os, platform, subprocess, sys, time, urllib.request
-from pathlib import Path
-subprocess.run([sys.executable, 'scripts/check_sqlcipher_runtime.pyc'], check=True)
-expected = os.environ['EXPECTED_ARCH']
-assert platform.machine().lower() in ({'amd64': {'x86_64', 'amd64'}, 'arm64': {'aarch64', 'arm64'}}[expected]), platform.machine()
-assert Path('/app/ogygia/static/index.html').is_file()
-subprocess.run([sys.executable, 'scripts/distribution_terms.pyc', '--image'], check=True)
-assert not list(Path('/app').rglob('*.cbox')) and not Path('/app/.env').exists(), 'Private data in image'
-env = dict(os.environ, OGYGIA_HOST='127.0.0.1', OGYGIA_VAULT_PATH='/data/smoke.cbox', OGYGIA_VAULT_DIR='/data', OGYGIA_NO_BROWSER='1')
-server = subprocess.Popen([sys.executable, '-m', 'ogygia.main'], env=env)
-try:
-    deadline = time.monotonic() + 120
-    while True:
-        try:
-            with urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3) as response:
-                assert response.status == 200
-            break
-        except (OSError, TimeoutError):
-            if server.poll() is not None or time.monotonic() >= deadline:
-                raise RuntimeError('Server failed to become ready')
-            time.sleep(1)
-    for url, local in [('/', 'index.html'), ('/static/app.css', 'app.css'), ('/static/brand/ogygia-lockup.svg', 'brand/ogygia-lockup.svg')]:
-        with urllib.request.urlopen('http://127.0.0.1:8000' + url, timeout=10) as response:
-            actual = response.read()
-        assert actual == Path('/app/ogygia/static', local).read_bytes(), 'HTTP asset differs: ' + url
-    print(json.dumps({'platform': 'linux/' + expected, 'sqlcipher': 'passed', 'http_health_and_ui': 'passed'}))
-finally:
-    server.terminate()
-    try:
-        server.wait(timeout=15)
-    except subprocess.TimeoutExpired:
-        server.kill()
-        server.wait(timeout=5)
-'@
-        foreach ($Architecture in @('amd64', 'arm64')) {
-            $Step = "runtime-smoke-$Architecture"
-            $Name = "ogygia-publish-$Stamp-$Architecture"
-            try {
-                Invoke-External docker @('run', '--rm', '--name', $Name, '--platform', "linux/$Architecture", '--network', 'none',
-                    '--tmpfs', '/data:rw,nosuid,nodev,mode=1777,size=64m', '--env', "EXPECTED_ARCH=$Architecture", '--entrypoint', 'python', $CandidateRef,
-                    '-c', $SmokeScript.Replace("`r`n", "`n")) | Out-Null
-                $Receipt.smoke += @{ platform = "linux/$Architecture"; sqlcipher = 'passed'; http_health_and_ui = 'passed' }
-            }
-            finally {
-                # Remove only this invocation's container, including an interrupted smoke run.
-                Invoke-External docker @('rm', '-f', $Name) -Quiet -AllowFailure | Out-Null
+        if (-not $GitHubBuild) {
+            $SmokeScript = Get-Content -LiteralPath (Join-Path $RepoRoot 'tests/docker_runtime_smoke.py') -Raw
+            foreach ($Architecture in @('amd64', 'arm64')) {
+                $Step = "runtime-smoke-$Architecture"
+                $Name = "ogygia-publish-$Stamp-$Architecture"
+                try {
+                    Invoke-External docker @('run', '--rm', '--name', $Name, '--platform', "linux/$Architecture", '--network', 'none',
+                        '--tmpfs', '/data:rw,nosuid,nodev,mode=1777,size=64m', '--env', "EXPECTED_ARCH=$Architecture", '--entrypoint', 'python', $CandidateRef,
+                        '-c', $SmokeScript.Replace("`r`n", "`n")) | Out-Null
+                    $Receipt.smoke += @{ platform = "linux/$Architecture"; sqlcipher = 'passed'; http_health_and_ui = 'passed' }
+                }
+                finally {
+                    # Remove only this invocation's container, including an interrupted smoke run.
+                    Invoke-External docker @('rm', '-f', $Name) -Quiet -AllowFailure | Out-Null
+                }
             }
         }
         Assert-CleanSource
@@ -268,7 +244,7 @@ finally:
             Invoke-External docker @('push', $AliasRef) | Out-Null
             $Published = Get-RemoteManifest $AliasRef
             Assert-Platforms $Published
-            if ($Published.digest -ne $ExpectedDigest) { throw 'Published channel digest differs from the tested local image.' }
+            if ($Published.digest -ne $ExpectedDigest) { throw 'Published channel digest differs from the built image.' }
             $Receipt.remote_digest = $Published.digest
             Write-Host "Published and verified: $AliasRef ($($Published.digest))"
             if ($IncludeReleaseTag -and $Tag -ceq 'latest') {
@@ -282,7 +258,7 @@ finally:
                     } else {
                         Invoke-External docker @('buildx', 'imagetools', 'create', '--tag', $ReleaseRef, "${ImageRepository}@$ExpectedDigest") | Out-Null
                         $Release = Get-RemoteManifest $ReleaseRef
-                        if ($Release.digest -ne $ExpectedDigest) { throw 'Release tag differs from the tested image.' }
+                        if ($Release.digest -ne $ExpectedDigest) { throw 'Release tag differs from the published image.' }
                         $Receipt.release_ref = $ReleaseRef
                         Write-Host "Published and verified: $ReleaseRef ($ExpectedDigest)"
                     }

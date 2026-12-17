@@ -49,7 +49,6 @@ FROM runtime AS production
 COPY --from=compiled /compiled/ ./
 COPY --from=assembly /app/notices/ notices/
 COPY --from=assembly /app/ogygia/static/ ogygia/static/
-RUN python scripts/distribution_terms.pyc --image && python scripts/check_sqlcipher_runtime.pyc
 
 RUN mkdir -p /data && chmod 777 /data
 

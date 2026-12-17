@@ -126,8 +126,19 @@ try {
         }
         Invoke-CiCommand -Name 'compose-config' -Command 'docker' -Arguments @('compose', 'config', '--quiet')
         # The daemon's local layer cache is reused; no GitHub cache service is required.
-        Invoke-CiCommand -Name 'production-build' -Command 'docker' -Arguments @('build', '--tag', $ImageTag, '.')
-        Invoke-CiCommand -Name 'production-notices' -Command 'docker' -Arguments @('run', '--rm', '--network', 'none', '--entrypoint', 'python', $ImageTag, 'scripts/distribution_terms.pyc', '--image')
+        # Local pre-commit checks cover both deployment platforms. The separate
+        # manual workspace regression runner has only a native Docker engine.
+        $Architectures = if ($env:GITHUB_ACTIONS -ceq 'true') { 'amd64' } else { 'amd64', 'arm64' }
+        $Platforms = ($Architectures | ForEach-Object { "linux/$_" }) -join ','
+        Invoke-CiCommand -Name 'production-build' -Command 'docker' -Arguments @(
+            'buildx', 'build', '--platform', $Platforms, '--load', '--tag', $ImageTag, '.')
+        $Smoke = Get-Content -LiteralPath 'tests/docker_runtime_smoke.py' -Raw
+        foreach ($Architecture in $Architectures) {
+            Invoke-CiCommand -Name "runtime-smoke-$Architecture" -Command 'docker' -Arguments @(
+                'run', '--rm', '--network', 'none', '--platform', "linux/$Architecture",
+                '--tmpfs', '/data:rw,nosuid,nodev,mode=1777,size=64m', '--env', "EXPECTED_ARCH=$Architecture",
+                '--entrypoint', 'python', $ImageTag, '-c', $Smoke.Replace("`r`n", "`n"))
+        }
         Invoke-CiCommand -Name 'test-image' -Command 'docker' -Arguments @('build', '--target', 'regression', '--tag', "$ImageTag-tests", '.')
         $ContainerChecks = @'
 set -eu

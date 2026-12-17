@@ -2,7 +2,8 @@
 
 ## Direct local regression gate
 
-Use PowerShell 7, Git, Node.js 22/npm, and Docker Desktop running Linux containers.
+Before committing, use PowerShell 7, Git, Node.js 22/npm, and Docker Desktop
+running Linux containers with multi-platform image storage and ARM64 support.
 The test gate does not need Python installed on Windows. Run from the repository:
 
 ```powershell
@@ -28,9 +29,10 @@ The gate performs:
 1. Check tool versions and Linux container support, then run `npm ci` and
    `npm run build:assets`.
 2. Every `tests/*.mjs` Node regression and syntax checks for frontend JavaScript.
-3. `docker compose config --quiet` and the production Docker build.
-4. SQLCipher runtime checks, the full Python unittest discovery, and Python
-   compile checks in a disposable container made from that production image.
+3. Compose validation, a production build for Linux amd64 and arm64, then
+   SQLCipher, startup, HTTP and static file checks on both images.
+4. Python unittest discovery and compile checks in a disposable container
+   built from the regression target.
 5. `git diff --check`, plus verification that HEAD, tracked source contents, and
    the untracked-file list did not change during the run.
 
@@ -46,7 +48,17 @@ logs, and other runs are retained; the script never prunes Docker or clears
 global state. npm uses its normal local download cache.
 
 Inspect `ci-result.json` for the overall status, source revision, image tag
-and working tree state. Run again from a clean checkout before packaging.
+and working tree state. For local release packaging that requires a commit
+receipt, use a clean checkout of the tagged application.
+
+## Manual Docker publication
+
+After review and merge, dispatch **Build and Publish Docker Image** on the
+desired branch. This job builds a fresh image index, collects component
+sources and publishes the selected tags. It runs no application tests.
+The separate **Workspace regression gates** workflow runs only on explicit
+request and uses the runner's native architecture. Download the Docker
+evidence artifact within one day to retain the build's component sources.
 
 ## Local Docker smoke test
 
