@@ -4,11 +4,17 @@ import tempfile
 import unittest
 import zipfile
 
-from scripts.prepare_alpha_release import image_digest, zip_directory
+from scripts.prepare_alpha_release import image_digest, image_reference, zip_directory
 
 
 class AlphaStagingTests(unittest.TestCase):
     digest = "sha256:" + "a" * 64
+
+    def test_compose_tag_does_not_advertise_local_build_digest(self):
+        image = {"image_ref": "example/mail:1.2.3-alpha.4", "local_digest": self.digest}
+        self.assertEqual(image_reference(image, True), {"image": image["image_ref"]})
+        self.assertEqual(image_reference(image, False),
+                         {"image": image["image_ref"], "digest": self.digest})
 
     def test_local_receipt_is_not_a_registry_receipt(self):
         image = {"local_digest": self.digest, "push_requested": False}

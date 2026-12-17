@@ -4,7 +4,7 @@ $Publisher = Join-Path (Split-Path -Parent $PSScriptRoot) 'scripts/publish_docke
 $Tokens = $null; $Errors = $null
 $Ast = [Management.Automation.Language.Parser]::ParseFile($Publisher, [ref]$Tokens, [ref]$Errors)
 if ($Errors.Count) { throw "Publisher syntax errors: $Errors" }
-foreach ($Name in @('Get-DockerSourceTag', 'Assert-Platforms')) {
+foreach ($Name in @('Get-DockerSourceTag', 'Assert-Platforms', 'Get-MatchingReleaseTag', 'Get-RemoteManifest')) {
     $Definition = $Ast.Find({ param($Node) $Node -is [Management.Automation.Language.FunctionDefinitionAst] -and $Node.Name -eq $Name }, $true)
     if (-not $Definition) { throw "Missing publisher function: $Name" }
     Invoke-Expression $Definition.Extent.Text
@@ -36,6 +36,17 @@ foreach ($Case in @(
 }
 Write-Host 'PASS: canonical source tags, legacy normalization/128-character boundary, rejected overrides and protected channels'
 
+function Invoke-External { return @{Code=1;Output=$script:RegistryError} }
+$Ref = 'fixture/mail:latest'
+$script:RegistryError = "ERROR: docker.io/${Ref}: not found"
+if ($null -ne (Get-RemoteManifest $Ref -AllowMissing)) { throw 'Expected a new channel.' }
+foreach ($Failure in @('unauthorized', 'denied', '429', 'ERROR: docker.io/another/mail:latest: not found')) {
+    $script:RegistryError = $Failure
+    $Rejected = $false
+    try { Get-RemoteManifest $Ref -AllowMissing } catch { $Rejected = $true }
+    if (-not $Rejected) { throw 'Unexpected registry error accepted.' }
+}
+
 # Exercise the actual push orchestration against a recording Docker/registry boundary.
 # No daemon, registry credentials or source repository mutation is involved.
 $PublishIf = $Ast.Find({ param($Node) $Node -is [Management.Automation.Language.IfStatementAst] -and $Node.Extent.Text.StartsWith('if ($Push) {') }, $true)
@@ -45,6 +56,10 @@ $PublishBody = [ScriptBlock]::Create($Body.Substring(1, $Body.Length - 2))
 function Invoke-External {
     param([string]$Command, [string[]]$Arguments, [switch]$Quiet, [switch]$AllowFailure)
     $script:Calls.Add(@{ command = $Command; arguments = $Arguments })
+    if ($Command -eq 'python') { return @{Code=0;Output=$script:ProjectVersion} }
+    if ($Command -eq 'git' -and $Arguments[0] -eq 'diff' -and $script:Scenario -eq 'changed') {
+        return @{Code=1;Output=''}
+    }
     if (($Arguments[0..1] -join ' ') -eq 'image inspect') {
         if ($script:Scenario -eq 'local-error') { return @{Code=1;Output='permission denied'} }
         if ($script:Scenario -eq 'no-previous') { return @{Code=1;Output='No such image: fixture'} }
@@ -59,7 +74,7 @@ function Invoke-External {
 function Get-RemoteManifest {
     param([string]$Reference, [switch]$AllowMissing)
     if ($script:Scenario -eq 'registry-error') { throw 'Fixture registry unavailable.' }
-    if ($AllowMissing -and $script:Scenario -eq 'no-previous') { return $null }
+    if ($AllowMissing -and $script:Scenario -in @('no-previous', 'changed')) { return $null }
     $Digest = if ($script:Pushed) { $ExpectedDigest } else { 'sha256:' + ('a' * 64) }
     if ($script:Scenario -eq 'bad-rollback' -and $Reference -like '*:rollback-*') { $Digest = 'sha256:' + ('b' * 64) }
     if ($script:Scenario -eq 'bad-published' -and $script:Pushed) { $Digest = 'sha256:' + ('b' * 64) }
@@ -67,6 +82,9 @@ function Get-RemoteManifest {
     if ($script:Scenario -eq 'missing-arm' -and $script:Pushed) { $Platforms = @($Platforms[0]) }
     return @{digest=$Digest;manifests=$Platforms}
 }
+$Python = 'python'
+$SourceSha = 'a' * 40
+$IncludeReleaseTag = $false
 foreach ($ScenarioName in @('normal', 'no-previous', 'registry-error', 'bad-rollback', 'local-error', 'push-failed', 'bad-published', 'missing-arm')) {
     $script:Scenario = $ScenarioName
     $script:Calls = [Collections.Generic.List[object]]::new()
@@ -93,3 +111,26 @@ foreach ($ScenarioName in @('normal', 'no-previous', 'registry-error', 'bad-roll
     if (@($script:Calls | Where-Object { ($_.arguments -join ' ') -match ':sha-' }).Count) { throw 'A SHA tag reached a registry command.' }
     Write-Host "PASS: publication scenario $ScenarioName"
 }
+
+foreach ($Pair in @(@('2.3.4', '2.3.4'), @('2.3.4b8', '2.3.4-beta.8'), @('3.0.0rc1', '3.0.0-rc.1'))) {
+    $script:ProjectVersion = $Pair[0]
+    if ((Get-MatchingReleaseTag) -cne $Pair[1]) { throw 'Unexpected release name.' }
+}
+$script:ProjectVersion = '1.2.3a4'
+foreach ($ScenarioName in @('normal', 'no-previous', 'changed')) {
+    $script:Scenario = $ScenarioName
+    $script:Calls.Clear()
+    $script:Pushed = $false
+    $Receipt = [ordered]@{}
+    $Tag = 'latest'
+    $AliasRef = "${ImageRepository}:latest"
+    $IncludeReleaseTag = $true
+    & $PublishBody
+    $Creates = @($script:Calls | Where-Object { $_.arguments[4] -eq "${ImageRepository}:1.2.3-alpha.4" })
+    if ($ScenarioName -eq 'no-previous') {
+        if ($Creates.Count -ne 1 -or $Creates[0].arguments[5] -ne "${ImageRepository}@$ExpectedDigest") {
+            throw 'The release must reuse the verified main image.'
+        }
+    } elseif ($Creates.Count) { throw 'Unexpected release tag update.' }
+}
+Write-Host 'PASS: main release alias, existing version and changed application'

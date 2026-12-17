@@ -50,9 +50,9 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Build, test and publish multiarchitecture image
+      - name: Build, test and publish multiarchitecture image and matching release tag
         run: |
-          ./scripts/publish_docker_image.ps1 -CiReceipt ".build/actions-ci-${{ github.run_id }}-${{ github.run_attempt }}/ci-result.json" -OutputDirectory ".build/actions-publish-${{ github.run_id }}-${{ github.run_attempt }}" -Push
+          ./scripts/publish_docker_image.ps1 -CiReceipt ".build/actions-ci-${{ github.run_id }}-${{ github.run_attempt }}/ci-result.json" -OutputDirectory ".build/actions-publish-${{ github.run_id }}-${{ github.run_attempt }}" -Push -IncludeReleaseTag:($env:GITHUB_REF -ceq 'refs/heads/main')
       - name: Retain logs, receipts and corresponding sources
         if: always()
         uses: actions/upload-artifact@v4
