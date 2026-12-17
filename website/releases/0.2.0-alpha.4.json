@@ -1,17 +1,69 @@
 {
   "version": "0.2.0-alpha.4",
-  "sourceCommit": null,
+  "sourceCommit": "4d412b1d5c2f0565fc7b7a291e4d03d38b7b820b",
   "platforms": [
-    { "id": "windows", "title": "Windows x64", "status": "release" },
-    { "id": "deployment", "title": "Docker / böngésző", "status": "release" },
-    { "id": "resources", "title": "Kiadási dokumentumok", "status": "release" },
-    { "id": "linux", "title": "Linux asztali kliens", "status": "deferred" },
-    { "id": "android", "title": "Android távoli kliens", "status": "deferred" }
+    {
+      "id": "windows",
+      "title": "Windows x64",
+      "status": "release"
+    },
+    {
+      "id": "deployment",
+      "title": "Docker / böngésző",
+      "status": "release"
+    },
+    {
+      "id": "resources",
+      "title": "Kiadási dokumentumok",
+      "status": "release"
+    },
+    {
+      "id": "linux",
+      "title": "Linux asztali kliens",
+      "status": "deferred"
+    },
+    {
+      "id": "android",
+      "title": "Android távoli kliens",
+      "status": "deferred"
+    }
   ],
   "assets": [
-    { "id": "windows", "title": "Windows portable", "platform": "windows", "filename": "Ogygia-0.2.0-alpha.4-windows-x64.zip", "bytes": null, "sha256": null },
-    { "id": "deployment", "title": "Telepítési csomag", "platform": "deployment", "filename": "Ogygia-0.2.0-alpha.4-deployment.zip", "bytes": null, "sha256": null },
-    { "id": "notices", "title": "Alkalmazásközlemények", "platform": "resources", "filename": "Ogygia-0.2.0-alpha.4-notices.zip", "bytes": null, "sha256": null },
-    { "id": "checksums", "title": "Ellenőrzőösszegek", "platform": "resources", "filename": "SHA256SUMS", "bytes": null, "sha256": null }
-  ]
+    {
+      "id": "windows",
+      "title": "Windows portable",
+      "platform": "windows",
+      "filename": "Ogygia-0.2.0-alpha.4-windows-x64.zip",
+      "bytes": 25687232,
+      "sha256": "b0ed93349d4c1eb8bb6f13a776bc85f136f28f832c9369618b2f1bb2c7c19fa6"
+    },
+    {
+      "id": "deployment",
+      "title": "Telepítési csomag",
+      "platform": "deployment",
+      "filename": "Ogygia-0.2.0-alpha.4-deployment.zip",
+      "bytes": 14135,
+      "sha256": "68183f34d8f32e93135ef2982986652007895c8626f92419cf518303eb50110a"
+    },
+    {
+      "id": "notices",
+      "title": "Alkalmazásközlemények",
+      "platform": "resources",
+      "filename": "Ogygia-0.2.0-alpha.4-notices.zip",
+      "bytes": 324742,
+      "sha256": "1cc88c24bd28b819eef463e244655a66e9c013b580c494faa0da93f0cc6da6c2"
+    },
+    {
+      "id": "checksums",
+      "title": "Ellenőrzőösszegek",
+      "platform": "resources",
+      "filename": "SHA256SUMS",
+      "bytes": 304,
+      "sha256": "2373683c2591cd721cb00786b43594b8b575d38b651bd07a8955ede88366fcd9"
+    }
+  ],
+  "docker": {
+    "image": "vargajoe/ogygia-mail-vault:0.2.0-alpha.4",
+    "digest": "sha256:1d9954a180bdec6927d93fafe03a93575357b1559e5f51d362d0754c545fa7e6"
+  }
 }

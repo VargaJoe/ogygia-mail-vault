@@ -520,11 +520,12 @@ for (const platform of ['windows-x64','deployment']) {
   assertEngagement(new Element('span', {}, lateAnchor), 'download_click',
     {link_host:'downloads.example.test', platform, version:'1.2.3-test.1'});
 }
-assertEngagement(anchor('https://mega.nz/file/private-id#private-mega-key', {'data-platform':'deployment', 'data-version':'1.2.3-test.1'}),
-  'download_click', {link_host:'mega.nz', platform:'deployment', version:'1.2.3-test.1'});
-assertEngagement(anchor('https://mega.nz/file/private-id?email=private-email#private-mega-key'),
-  'download_click', {link_host:'mega.nz'});
-// Public resources without approved release metadata omit platform and version.
+const releaseBase = 'https://github.com/VargaJoe/ogygia-mail-vault/releases/download/v0.2.0-alpha.4/';
+assertEngagement(anchor(releaseBase + 'Ogygia-0.2.0-alpha.4-deployment.zip',
+  {'data-download':'', 'data-platform':'deployment', 'data-version':'0.2.0-alpha.4'}),
+  'download_click', {link_host:'github.com', platform:'deployment', version:'0.2.0-alpha.4'});
+assertEngagement(anchor(releaseBase + 'SHA256SUMS', {'data-download':''}),
+  'download_click', {link_host:'github.com'});
 assertEngagement(anchor('/compliance/Synthetic-dependency-materials.zip?key=private-token#private-hash',
   {'data-download':''}), 'download_click', {link_host:'ogygia.vargajoe.eu'});
 for (const platform of ['dependency-materials','linux-x64','android-arm64','windows-installer','', 'PRIVATE TOKEN']) {
@@ -544,7 +545,7 @@ assertEngagement(anchor('http://outside.example.test/private/path?key=private-to
   'outbound_click', {link_host:'outside.example.test'});
 assertEngagement(anchor('//outside.example.test/private/path#private-key'),
   'outbound_click', {link_host:'outside.example.test'});
-for (const host of ['sub.mega.nz', 'mega.nz.evil.example.test']) {
+for (const host of ['github.com', 'sub.github.com', 'github.com.evil.example.test']) {
   assertEngagement(anchor(`https://${host}/file/private-id#private-key`), 'outbound_click', {link_host:host});
 }
 assertEngagement(privateDownload, 'download_click', {link_host:'downloads.example.test', platform:'windows-x64', version:'1.2.3-test.1'},

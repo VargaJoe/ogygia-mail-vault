@@ -88,16 +88,13 @@ clears accessible analytics cookies and applies across the current parent domain
 | `outbound_click` | `app_name`, `lang`, `link_host` |
 
 One explicit page view is queued per document after grant. There are no
-hash/history listeners. Downloads use `data-download` or exact `mega.nz`; both
-Windows CTAs carry `windows-x64`, and deployment carries `deployment`. Notices
-and checksums omit platform/version. Deferred Linux/Android, copy buttons,
-release metadata, section anchors and same-app language links do not emit clicks.
-Left clicks and middle-button `auxclick` are supported. Full link URLs, filenames
-and MEGA keys never enter the explicit event payloads.
-
-The checksum button uses the current origin's `/SHA256SUMS`, including when a
-legacy HTTPS checksum URL is still configured. Prefer
-`OGYGIA_DOWNLOAD_CHECKSUMS_URL=/SHA256SUMS` for new builds.
+hash/history listeners. The five GitHub Releases links use `data-download` and
+report `github.com` as the destination host. Both Windows buttons carry
+`windows-x64`, and deployment carries `deployment`. Notices and `SHA256SUMS`
+omit platform/version. Deferred Linux/Android, copy buttons, release metadata,
+section anchors and same-app language links do not emit clicks.
+Left clicks and middle-button `auxclick` are supported. The explicit event
+payloads omit full link URLs and filenames.
 
 The configured pages' CSP permits only the Google tag script path and the
 Google Analytics collection origins used by this integration. No inline/eval,

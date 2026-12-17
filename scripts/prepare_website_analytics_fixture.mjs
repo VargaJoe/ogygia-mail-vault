@@ -5,7 +5,7 @@ import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {analyticsConfig} from '../website/analytics-config.mjs';
-import {buildWebsite, downloadEnvironment, publicChecksumContents, validateManifest} from '../website/build.mjs';
+import {buildWebsite, publicChecksumContents, validateManifest} from '../website/build.mjs';
 import {renderPage, renderRoot} from '../website/page.mjs';
 import {renderPrivacy} from '../website/privacy.mjs';
 
@@ -33,10 +33,6 @@ const environment = {
   OGYGIA_ANALYTICS_PUBLIC_PAGES_JSON:JSON.stringify(['/', '/privacy'].flatMap(path =>
     ['en','hu'].map(lang => ({path, lang, title:path === '/' ? 'Home' : 'Privacy'})))),
 };
-for (const [id, key] of Object.entries(downloadEnvironment)) {
-  environment[key] = id === 'checksums' ? '/SHA256SUMS' :
-    `https://mega.nz/file/SYNTHETIC-${id}#SYNTHETIC-public-key-${id}`;
-}
 const preview = await buildWebsite({manifestPath, outputPath:output, previewPrivacy:true, environment});
 assert.equal(preview.final, false);
 // Normal final builds keep their privacy approval gate. Only this disposable
@@ -54,7 +50,7 @@ for (const language of ['en','hu']) {
 }
 await Promise.all(pages.map(([filename, html]) => writeFile(path.join(output, filename), html)));
 await writeFile(path.join(output, 'release.json'), JSON.stringify(release, null, 2) + '\n');
-const receipt = {fixture:output, measurementId, syntheticDownloads:true,
+const receipt = {fixture:output, measurementId, syntheticMetadata:true, downloadHost:'github.com',
   normalBuild:'preview-privacy', finalRendering:'explicit disposable renderer fixture',
   deployment:false, privacyApproval:false};
 await writeFile(path.join(output, 'browser-fixture.json'), JSON.stringify(receipt, null, 2) + '\n');

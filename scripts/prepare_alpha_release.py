@@ -15,8 +15,12 @@ import tempfile
 import tomllib
 import zipfile
 from pathlib import Path
-import distribution_terms as terms
-from package_provenance import package_tree, verify_package_zip
+if __package__:
+    from . import distribution_terms as terms
+    from .package_provenance import package_tree, verify_package_zip
+else:
+    import distribution_terms as terms
+    from package_provenance import package_tree, verify_package_zip
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -34,19 +38,43 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def git(*arguments):
+def git(root, *arguments):
     return subprocess.check_output(
-        ["git", "-c", f"safe.directory={ROOT.as_posix()}", *arguments],
-        cwd=ROOT, text=True, encoding="utf-8",
+        ["git", *arguments], cwd=root, text=True, encoding="utf-8",
     ).strip()
+
+
+def image_digest(image, local_candidate):
+    """A local candidate can be tested before a registry receipt exists."""
+    digest = image.get("local_digest")
+    require(isinstance(digest, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", digest),
+            "Invalid local image digest")
+    if local_candidate:
+        require(image.get("push_requested") is False and "remote_digest" not in image,
+                "Local candidates require an unpublished build receipt")
+    else:
+        require(image.get("push_requested") is True and image.get("remote_digest") == digest,
+                "Need verified remote/local image digest equality")
+    return digest
+
+
+def write_member(archive, path, name):
+    """Keep package hashes stable when the same inputs are staged again."""
+    require(not path.is_symlink() and path.is_file(), "Expected a regular release file")
+    entry = zipfile.ZipInfo(name)
+    entry.create_system = 3
+    entry.external_attr = (0o100755 if name == "redeploy.sh" else 0o100644) << 16
+    entry.compress_type = zipfile.ZIP_DEFLATED
+    entry.file_size = path.stat().st_size
+    with path.open("rb") as src, archive.open(entry, "w") as dst:
+        shutil.copyfileobj(src, dst)
 
 
 def zip_directory(directory, destination):
     with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for path in sorted(directory.rglob("*")):
             if path.is_file():
-                require(not path.is_symlink(), "Release input cannot contain symlinks")
-                archive.write(path, path.relative_to(directory).as_posix())
+                write_member(archive, path, path.relative_to(directory).as_posix())
 
 
 def audit_archive(path, *, source=False):
@@ -69,19 +97,19 @@ def audit_archive(path, *, source=False):
     return names
 
 
-def assemble_documents(stage, upload, names, windows_directory, version, head, image):
+def assemble_documents(stage, upload, names, windows_directory, version, head, image, source_root):
     """Build and check both document bundles independently of registry operations."""
     deployment = stage / "deployment"
     deployment.mkdir()
     for name in ("docker-compose.yml", ".env.example", "README.md", "redeploy.sh"):
-        text = (ROOT / "deployment" / name).read_text(encoding="utf-8")
+        text = (source_root / "deployment" / name).read_text(encoding="utf-8")
         text = text.replace("${OGYGIA_IMAGE_TAG:-latest}", "${OGYGIA_IMAGE_TAG:-" + version + "}")
         text = text.replace("OGYGIA_IMAGE_TAG=latest", "OGYGIA_IMAGE_TAG=" + version)
         (deployment / name).write_text(text, encoding="utf-8", newline="\n")
     terms.stage(deployment)
-    shutil.copyfile(ROOT / "docs/alpha-testing.md", deployment / "ALPHA-TESTING.md")
+    shutil.copyfile(source_root / "docs/alpha-testing.md", deployment / "ALPHA-TESTING.md")
     (deployment / "image.json").write_text(json.dumps({"version": version, "sourceCommit": head,
-        "image": image["image_ref"], "digest": image["remote_digest"],
+        "image": image["image_ref"], "digest": image["local_digest"],
         "platforms": ["linux/amd64", "linux/arm64"]}, indent=2) + "\n", encoding="utf-8")
     subprocess.run(["docker", "compose", "-f", str(deployment / "docker-compose.yml"),
                     "--env-file", str(deployment / ".env.example"), "config", "--quiet"], check=True)
@@ -96,6 +124,10 @@ def assemble_documents(stage, upload, names, windows_directory, version, head, i
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-checkout", type=Path, default=ROOT,
+                        help="Clean application checkout matching the build receipts")
+    parser.add_argument("--local-candidate", action="store_true",
+                        help="Stage local tests under candidate/ without a registry receipt")
     parser.add_argument("--windows-package", required=True, type=Path)
     parser.add_argument("--windows-directory", required=True, type=Path)
     parser.add_argument("--ci-receipt", required=True, type=Path)
@@ -105,9 +137,17 @@ def main():
     parser.add_argument("--image-sources", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    head = git("rev-parse", "HEAD")
-    require(not git("status", "--porcelain", "--untracked-files=all"), "Release source must be committed and clean")
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    source_root = args.source_checkout.resolve(strict=True)
+    require(Path(git(source_root, "rev-parse", "--show-toplevel")).resolve() == source_root,
+            "Expected the root of the application checkout")
+    head = git(source_root, "rev-parse", "HEAD")
+    require(not git(source_root, "status", "--porcelain", "--untracked-files=all"),
+            "Release source must be committed and clean")
+    terms.check_project(source_root)
+    for name in (*terms.FILES, *terms.NOTICES.values(), "packaging/licenses/upstream-sources.json"):
+        require((source_root / name).read_bytes() == (ROOT / name).read_bytes(),
+                f"Release materials differ from the application checkout: {name}")
+    project = tomllib.loads((source_root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     version = re.sub(r"a(\d+)$", r"-alpha.\1", project["version"])
     require(re.fullmatch(r"\d+\.\d+\.\d+-alpha\.\d+", version), "Expected an alpha version")
     ci = json.loads(args.ci_receipt.read_text(encoding="utf-8-sig"))
@@ -126,11 +166,14 @@ def main():
     image = json.loads(args.image_receipt.read_text(encoding="utf-8-sig"))
     require(image.get("status") == "passed" and image.get("head_sha") == head,
             "Docker receipt must pass on the exact release commit")
-    require(image.get("remote_digest") == image.get("local_digest")
-            and re.fullmatch(r"sha256:[0-9a-f]{64}", image.get("remote_digest", "")),
-            "Need verified remote/local image digest equality")
+    digest = image_digest(image, args.local_candidate)
+    require(image.get("ci_receipt_sha256") == sha256(args.ci_receipt),
+            "Image and release must use the same CI receipt")
     require(image.get("image_ref") == f"vargajoe/ogygia-mail-vault:{version}", "Docker version is not release-pinned")
-    require({item["platform"] for item in image.get("smoke", [])} == {"linux/amd64", "linux/arm64"},
+    require(len(image.get("smoke", [])) == 2 and
+            {item["platform"] for item in image["smoke"]
+             if item.get("sqlcipher") == item.get("http_health_and_ui") == "passed"}
+            == {"linux/amd64", "linux/arm64"},
             "Both Docker architectures need runtime smoke")
     sources = json.loads((args.image_sources / "sources-result.json").read_text(encoding="utf-8"))
     require(image.get("sources_receipt_sha256") == sha256(args.image_sources / "sources-result.json"),
@@ -152,8 +195,12 @@ def main():
     output = args.output.resolve()
     require(output.is_relative_to(ROOT / ".build") and not output.exists(), "Choose a fresh output below .build")
     output.mkdir(parents=True)
-    upload = output / "upload"
+    upload = output / ("candidate" if args.local_candidate else "upload")
     upload.mkdir()
+    if args.local_candidate:
+        (output / "LOCAL-ONLY.txt").write_text(
+            "Local test packages. Verify the remote image digest and restage before distribution.\n",
+            encoding="utf-8")
     names = {key: f"Ogygia-{version}-{suffix}.zip" for key, suffix in (
         ("windows", "windows-x64"), ("deployment", "deployment"), ("notices", "notices"))}
     try:
@@ -164,7 +211,7 @@ def main():
             require(hashlib.sha256(archive.read("Ogygia.exe")).hexdigest() == exe_hash, "Windows ZIP executable differs")
         with tempfile.TemporaryDirectory(dir=output, prefix="stage-") as temporary:
             stage = Path(temporary)
-            assemble_documents(stage, upload, names, args.windows_directory, version, head, image)
+            assemble_documents(stage, upload, names, args.windows_directory, version, head, image, source_root)
 
         # Keep both source records available to the owner, outside the
         # public upload allowlist. Publishing application sources is a separate
@@ -172,18 +219,17 @@ def main():
         private = output / "private"
         private.mkdir()
         source = private / f"Ogygia-{version}-source.zip"
-        subprocess.run(["git", "-c", f"safe.directory={ROOT.as_posix()}", "archive", "--format=zip",
-                        f"--output={source}", head], cwd=ROOT, check=True)
+        git(source_root, "archive", "--format=zip", f"--output={source}", head)
         # Keep third-party source delivery independent of the private app archive.
         component_zip = private / f"Ogygia-{version}-component-sources.zip"
         with zipfile.ZipFile(component_zip, "w", zipfile.ZIP_DEFLATED) as archive:
             for relative in sorted([item["path"] for item in source_files] + ["sources-result.json"]):
                 path = args.image_sources / relative
                 require(not path.is_symlink(), "Source artifacts cannot be symlinks")
-                archive.write(path, "third-party-sources/" + relative)
+                write_member(archive, path, "third-party-sources/" + relative)
             for name in ("Dockerfile", "requirements.txt", "THIRD_PARTY_NOTICES.md", "LICENSE",
                          terms.ARTWORK, "scripts/collect_image_sources.py"):
-                archive.write(ROOT / name, name)
+                write_member(archive, source_root / name, name)
         audit_archive(component_zip, source=True)
         with zipfile.ZipFile(component_zip) as archive:
             for item in source_files:
@@ -197,19 +243,21 @@ def main():
         sums = "".join(f"{sha256(upload / name)}  {name}\n" for name in sorted(names.values()))
         (upload / "SHA256SUMS").write_text(sums, encoding="ascii", newline="\n")
         names["checksums"] = "SHA256SUMS"
-        template = json.loads((ROOT / "website/release-manifest.json").read_text(encoding="utf-8"))
+        template = json.loads((source_root / "website/release-manifest.json").read_text(encoding="utf-8"))
         require(template["version"] == version, "Website template version differs from release")
         titles = {item["id"]: item["title"] for item in template["assets"]}
         require(set(titles) == set(names), "Website template differs from the public upload allowlist")
         manifest = {"version": version, "sourceCommit": head, "platforms": template["platforms"],
             "assets": [{"id": key, "title": titles[key], "platform": key if key in {"windows", "deployment"} else "resources",
                         "filename": name, "bytes": (upload / name).stat().st_size, "sha256": sha256(upload / name)} for key, name in names.items()],
-            "docker": {"image": image["image_ref"], "digest": image["remote_digest"]}}
+            "docker": {"image": image["image_ref"], "digest": digest}}
         (output / "release-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         (output / "archive-lists.json").write_text(json.dumps(archive_lists, indent=2) + "\n", encoding="utf-8")
         require({p.name for p in upload.iterdir()} == set(names.values()), "Upload allowlist changed")
-        print(json.dumps({"status": "prepared", "source_commit": head, "version": version,
-                          "upload_directory": str(upload), "files": manifest["assets"]}, indent=2))
+        directory_key = "candidate_directory" if args.local_candidate else "upload_directory"
+        print(json.dumps({"status": "local-candidate" if args.local_candidate else "prepared",
+                          "source_commit": head, "version": version,
+                          directory_key: str(upload), "files": manifest["assets"]}, indent=2))
     except Exception:
         (output / "INCOMPLETE.txt").write_text("Preparation failed. Do not upload this directory.\n", encoding="utf-8")
         raise
