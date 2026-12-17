@@ -321,6 +321,7 @@ def run(args, receipt):
             metadata = page.locator('[data-download]').evaluate_all("""anchors => anchors.map(a =>
               ({host:new URL(a.href).hostname, platform:a.dataset.platform, version:a.dataset.version}))""")
             for index, item in enumerate(metadata):
+                check(item["host"] == "github.com", "Expected a GitHub release download")
                 for middle in (False, True):
                     start = len(network.events)
                     actual_link(page, f"[data-download] >> nth={index}", middle)
@@ -353,7 +354,7 @@ def run(args, receipt):
                           for event in network.events for value in event.values()),
                   "A private fixture value, query/fragment, filename or key leaked into collection")
             unexpected = [item for item in network.external_aborts
-                          if item["host"] != "mega.nz" or item["resource"] != "document"]
+                          if item["host"] != "github.com" or item["resource"] != "document"]
             check(not unexpected, f"Unexpected external requests: {unexpected}")
             receipt.update(status="passed", actualGoogleTagLoads=len(network.tags),
                            locallyInterceptedCollectRequests=network.collect_requests,

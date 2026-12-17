@@ -49,7 +49,7 @@ function seo(language) {
   <meta name="twitter:image:alt" content="${escape(t.socialImageAlt)}">`;
 }
 
-function downloadCard(asset, release, language, t, base) {
+function downloadCard(asset, release, language, t) {
   const platform = release.platforms.find(item => item.id === asset.platform);
   const title = language === 'hu' ? asset.title : t.assetTitles[asset.id];
   const platformTitle = language === 'hu' ? platform.title : t.platformTitles[asset.platform];
@@ -60,7 +60,7 @@ function downloadCard(asset, release, language, t, base) {
     <div class="asset-meta"><span>${escape(platformTitle)}</span><span>${escape(release.version)}</span></div>
     <div class="file-details"><code class="filename">${escape(asset.filename)}</code><span>${formatBytes(asset.bytes, language, t)}</span></div>
     ${asset.sha256 ? `<label class="hash-label" for="sha-${escape(asset.id)}">SHA-256 <span>${t.fullHash}</span></label><div class="hash-row"><textarea id="sha-${escape(asset.id)}" class="hash" rows="2" readonly aria-label="${escape(asset.filename)} ${t.hashAria}" spellcheck="false">${escape(asset.sha256)}</textarea><button type="button" class="copy-button" data-copy="sha-${escape(asset.id)}" aria-label="${escape(title)}: ${t.copyAria}" hidden>${t.copy}</button></div>` : `<p class="hash-pending">${t.hashPending}</p>`}
-    ${asset.ready ? `<a class="button ${asset.id === 'windows' ? 'button-primary' : 'button-file'}" href="${asset.id === 'checksums' ? `${base}SHA256SUMS` : escape(asset.url)}" target="_blank" rel="noopener noreferrer"${downloadAttributes(asset, release)}>${t.openFile} ${arrow}</a>` : `<span class="button button-disabled" aria-disabled="true">${t.unavailable} <span aria-hidden="true">—</span></span>`}
+    ${asset.ready ? `<a class="button ${asset.id === 'windows' ? 'button-primary' : 'button-file'}" href="${escape(asset.url)}" target="_blank" rel="noopener noreferrer"${downloadAttributes(asset, release)}>${t.openFile} ${arrow}</a>` : `<span class="button button-disabled" aria-disabled="true">${t.unavailable} <span aria-hidden="true">—</span></span>`}
   </article>`;
 }
 
@@ -114,7 +114,7 @@ export function renderPage(release, language = 'en', { root = false, analytics =
     </section>
     <section id="downloads" class="download-section" aria-labelledby="downloads-title"><div class="wrap section"><div class="section-heading"><div><p class="eyebrow">${t.downloadsEyebrow}</p><h2 id="downloads-title">${t.downloadsTitle}</h2></div><p>${t.versionLabel}: <strong>${escape(release.version)}</strong><br>${t.downloadsDescription}</p></div>
       <aside class="alpha-warning"><span class="warning-icon" aria-hidden="true">!</span><div><h3>${t.warningTitle}</h3><p>${t.warningDescription}</p></div></aside>
-      <div class="download-grid">${release.assets.map(asset => downloadCard(asset, release, language, t, base)).join('\n')}</div>
+      <div class="download-grid">${release.assets.map(asset => downloadCard(asset, release, language, t)).join('\n')}</div>
       <div class="source-support"><div><span class="pill pill-muted">${t.platformBadge}</span><h3>${t.platformSupportTitle}</h3></div><p>${t.platformSupportDescription}</p></div>
       <div class="release-trace"><span>${t.buildCommit}</span>${release.sourceCommit ? `<code>${escape(release.sourceCommit)}</code>` : `<span>${t.commitPending}</span>`}<a href="${base}release.json">${t.releaseData} ${arrow}</a></div>
     </div></section>

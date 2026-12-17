@@ -1,6 +1,6 @@
 # Ogygia release website
 
-Provider-independent English/Hungarian release presentation. The builder needs Node.js
+English/Hungarian release website with GitHub Releases downloads. The builder needs Node.js
 22 or newer and only uses Node's built-in modules. It copies the approved brand
 SVGs from `ogygia/static/brand/`; no font download or package install is needed.
 Analytics is off unless a complete public environment configuration is supplied.
@@ -18,9 +18,9 @@ node --test tests/test_website_analytics.mjs
 ```
 
 The tracked manifest is an incomplete template. Preview mode shows a visible
-preview banner and unavailable downloads until the build commit, byte counts,
-SHA-256 digests and explicit URLs are complete. Invalid supplied data fails in
-preview mode too. Serve the output with any static HTTP server; open `index.html`
+preview banner. Downloads become available as the build commit, byte counts
+and SHA-256 digests are supplied. Invalid metadata fails in preview mode too.
+Serve the output with any static HTTP server. Open `index.html`
 through HTTP for normal clipboard support. No publishing command is included.
 
 ## Languages and domains
@@ -99,44 +99,31 @@ and the deferred Linux/Android downloads. Notices and checksums use the
 `resources` platform. Exactly four public asset IDs are accepted: `windows`,
 `deployment`, `notices` and `checksums`.
 
-Supply public HTTPS download URLs through exactly these environment names.
-The three ZIP links can open public file pages. Set the checksum value to
-`/SHA256SUMS`; the generated button always points to that file on the current
-origin. Existing public HTTPS checksum environment values remain accepted for
-build compatibility, but are not used as the button's destination:
-
-| Asset ID | Build environment variable |
-| --- | --- |
-| `windows` | `OGYGIA_DOWNLOAD_WINDOWS_URL` |
-| `deployment` | `OGYGIA_DOWNLOAD_DEPLOYMENT_URL` |
-| `notices` | `OGYGIA_DOWNLOAD_NOTICES_URL` |
-| `checksums` | `OGYGIA_DOWNLOAD_CHECKSUMS_URL` |
+The builder uses the validated version and exact asset filenames to generate
+all four GitHub Releases URLs in `release.json` and the download cards.
+The main Windows button uses the same URL as the Windows card. The URL pattern is
+`https://github.com/VargaJoe/ogygia-mail-vault/releases/download/v<version>/<filename>`.
+The builder ignores URL fields and `OGYGIA_DOWNLOAD_*` settings.
 
 ```powershell
-# Set the four variables to the public ZIP file pages and website checksum file.
 node website/build.mjs --manifest website/releases/0.2.0-alpha.4.json --output .build/release-website --require-downloads
 ```
 
-Only these four values affect release downloads. Separate optional analytics and
-privacy settings are documented in [analytics.md](analytics.md). URLs and their fragments are
-intentionally public once included in the site; never supply an account token
-or private management URL. Fragment-based public file links are preserved.
-HTTP, credentials, control characters, IP literals, local names, reserved
-example domains and nonstandard HTTPS ports are rejected. Validation checks
-syntax, not live availability: the release owner must open all four public links
-without signing in and verify that their downloaded bytes match the manifest.
+The build runs offline. Verify all four public downloads in a signed-out
+browser and compare the file sizes and SHA-256 digests with the manifest.
+See [analytics.md](analytics.md) for optional analytics and privacy settings.
 
-The builder generates `SHA256SUMS` from exactly the Windows, deployment and
+The builder generates a local copy of `SHA256SUMS` from the Windows, deployment and
 notices ZIP records, sorted by filename. Each UTF-8 line is the lowercase
 SHA-256 digest, two spaces and the filename, followed by LF; the file ends in
 LF. The checksum file never lists itself. `publicChecksumContents(assets)` is
 exported from `build.mjs` to derive the same bytes when preparing the final
 manifest. Set the checksum asset's `bytes` and `sha256` from these generated
 bytes. A mismatch fails validation before output changes. Preview omits this
-file until all three ZIP byte counts and digests are complete; its download
-stays unavailable until the checksum asset metadata and URL are complete too.
+file until all three ZIP byte counts and digests are complete. The GitHub link
+also requires complete checksum metadata and a build commit.
 
-Final mode fails if any required metadata or download URL is missing. Validation
+Final mode fails if any required metadata is missing. Validation
 finishes before any output change. A valid build stages the complete site, then
 replaces the previous builder-owned output. Nonempty directories without the
 builder's marker and symlinked output paths are refused. Repository output is
@@ -148,8 +135,7 @@ configuration or generated website files belong in Git.
 ## Git-connected website builds
 
 The repository's `netlify.toml` builds from `website` and publishes `dist`
-relative to that base. Use Node.js 22 or newer and supply the four public URL
-environment values in the hosting project's configuration. The Git build produces
+relative to that base. Use Node.js 22 or newer. The Git build produces
 the static presentation using the existing application packages.
 
 Keep provider account identifiers, branch/publishing controls and domain setup
@@ -157,9 +143,8 @@ in operations notes rather than repository files. Git builds and publication
 must follow the owner's current project settings; do not substitute a manually
 uploaded archive for a repository build.
 
-The page includes no repository link or screenshots. Its decorative vault diagram is
-explicitly a conceptual illustration. Linux binaries and Android APK downloads
-are deferred; do not add links until those release artifacts are accepted.
+The decorative vault diagram is a conceptual illustration. Linux binaries and
+Android APK downloads are deferred. Add links once those artifacts are accepted.
 
 ## Privacy
 
@@ -185,7 +170,7 @@ At desktop width and 390 CSS pixels, inspect both languages in the preview
 2. Select/copy each full SHA-256 value; it must contain all 64 hexadecimal
    characters. A clipboard restriction still leaves the value selected for
    manual copying.
-3. Confirm the three ZIP links and the generated checksum download in a
+3. Confirm the three ZIP links and the GitHub Releases checksum download in a
    signed-out browser. The checksum file must have exactly those three ZIP
    entries, and its own digest must match its card. No Linux/Android download
    should appear.

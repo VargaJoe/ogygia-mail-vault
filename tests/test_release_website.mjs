@@ -5,7 +5,7 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, test } from 'node:test';
-import { buildWebsite, downloadEnvironment, publicChecksumContents, safeDownloadUrl, validateManifest } from '../website/build.mjs';
+import { buildWebsite, publicChecksumContents, validateManifest } from '../website/build.mjs';
 import { privacyComplete, renderPrivacy } from '../website/privacy.mjs';
 import { languageRouteMap } from '../website/routing.mjs';
 import { netlifyRedirects, writeNetlifyRedirects } from '../website/netlify-routes.mjs';
@@ -14,6 +14,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const template = JSON.parse(await readFile(path.join(root, 'website/release-manifest.json'), 'utf8'));
 await mkdir(path.join(root, '.build'), { recursive: true });
 const temporary = await mkdtemp(path.join(root, '.build', 'release-website-test-'));
+const downloadBase = 'https://github.com/VargaJoe/ogygia-mail-vault/releases/download/v0.2.0-alpha.4/';
 let sequence = 0;
 
 after(async () => {
@@ -31,7 +32,6 @@ function fixture() {
       asset.bytes = Buffer.byteLength(content);
       asset.sha256 = createHash('sha256').update(content).digest('hex');
     }
-    environment[downloadEnvironment[asset.id]] = `https://downloads.ogygia.org/file/${asset.filename}#public-fragment`;
   }
   const checksumContents = ['deployment', 'notices', 'windows'].map(id => {
     const asset = manifest.assets.find(item => item.id === id);
@@ -52,6 +52,21 @@ async function build(manifest, environment = {}, options = {}) {
   const result = await buildWebsite({ manifestPath, outputPath, environment, ...options });
   return { ...result, manifestPath, outputPath };
 }
+
+test('production configuration selects a complete, versioned GitHub release', async () => {
+  const config = await readFile(path.join(root, 'netlify.toml'), 'utf8');
+  const relative = `releases/${template.version}.json`;
+  assert.ok(config.includes(`--manifest ${relative} --output dist --require-downloads`));
+  const manifest = JSON.parse(await readFile(path.join(root, 'website', relative), 'utf8'));
+  const { outputPath } = await build(manifest, {}, { requireDownloads: true });
+  const published = JSON.parse(await readFile(path.join(outputPath, 'release.json'), 'utf8'));
+  assert.equal(published.sourceCommit, manifest.sourceCommit);
+  assert.deepEqual(published.assets.map(asset => asset.url),
+    manifest.assets.map(asset => downloadBase + asset.filename));
+  const sums = await readFile(path.join(outputPath, 'SHA256SUMS'));
+  assert.equal(createHash('sha256').update(sums).digest('hex'),
+    published.assets.find(asset => asset.id === 'checksums').sha256);
+});
 
 async function filesIn(directory, prefix = '') {
   const names = [];
@@ -76,9 +91,8 @@ test('tracked preview builds without fabricated release metadata or active downl
   ]);
 });
 
-test('final build exposes exact metadata, public URL fragments, full copyable hashes and approved brand bytes', async () => {
+test('final build exposes exact metadata, GitHub release links, full copyable hashes and approved brand bytes', async () => {
   const { manifest, environment } = fixture();
-  environment.OGYGIA_DOWNLOAD_WINDOWS_URL = 'https://mega.nz/file/AbCdEf#public_key-_123';
   const result = await build(manifest, environment, { requireDownloads: true });
   assert.equal(result.downloads, 4);
   const emitted = JSON.parse(await readFile(path.join(result.outputPath, 'release.json'), 'utf8'));
@@ -98,7 +112,7 @@ test('final build exposes exact metadata, public URL fragments, full copyable ha
     assert.equal(asset.bytes, manifest.assets.find(item => item.id === asset.id).bytes);
     assert.ok(html.includes(`>${asset.sha256}</textarea>`));
     assert.ok(html.includes(asset.filename));
-    assert.equal(asset.url, environment[downloadEnvironment[asset.id]]);
+    assert.equal(asset.url, downloadBase + asset.filename);
   }
   for (const filename of ['ogygia-lockup.svg', 'ogygia-mark.svg']) {
     assert.deepEqual(await readFile(path.join(result.outputPath, 'assets', filename)), await readFile(path.join(root, 'ogygia/static/brand', filename)));
@@ -107,12 +121,16 @@ test('final build exposes exact metadata, public URL fragments, full copyable ha
   assert.match(html, /<html lang="en">/);
 });
 
-test('the public output contains only selected manifest fields and the four allowlisted environment values', async () => {
+test('the public output contains only selected manifest fields and ignores URL overrides', async () => {
   const { manifest, environment } = fixture();
   const sentinel = 'PRIVATE_VALUE_MUST_NEVER_REACH_THE_SITE';
   manifest.privateDeployment = sentinel;
   manifest.platforms[0].internalHostname = sentinel;
   manifest.assets[0].managementToken = sentinel;
+  for (const asset of manifest.assets) {
+    asset.url = `https://outside.example.test/${sentinel}`;
+    environment[`OGYGIA_DOWNLOAD_${asset.id.toUpperCase()}_URL`] = `https://downloads.ogygia.org/${sentinel}`;
+  }
   environment.OGYGIA_ADMIN_TOKEN = sentinel;
   environment.OGYGIA_DOWNLOAD_EXTRA_URL = `https://downloads.ogygia.org/${sentinel}`;
   environment.UNRELATED_PRIVATE_VALUE = sentinel;
@@ -124,18 +142,17 @@ test('the public output contains only selected manifest fields and the four allo
   assert.deepEqual(keys, ['assets', 'final', 'platforms', 'sourceCommit', 'version']);
 });
 
-test('legacy source environment values are never read and source artifacts or platforms are rejected', async () => {
+test('download settings are never read and source artifacts or platforms are rejected', async () => {
   const { manifest, environment } = fixture();
-  const privateUrl = 'https://downloads.ogygia.org/PRIVATE_SOURCE_MUST_NOT_APPEAR/source.zip';
-  let sourceReads = 0;
-  Object.defineProperty(environment, 'OGYGIA_DOWNLOAD_SOURCE_URL', { enumerable: true, get() { sourceReads += 1; return privateUrl; } });
-  assert.deepEqual(Object.keys(downloadEnvironment), ['windows', 'deployment', 'notices', 'checksums']);
+  for (const name of ['WINDOWS', 'DEPLOYMENT', 'NOTICES', 'CHECKSUMS', 'SOURCE']) {
+    Object.defineProperty(environment, `OGYGIA_DOWNLOAD_${name}_URL`, {
+      enumerable: true, get() { assert.fail(`Unexpected download setting read: ${name}`); },
+    });
+  }
   const result = await build(manifest, environment, { requireDownloads: true });
-  assert.equal(sourceReads, 0);
   const legacyFilename = `Ogygia-${manifest.version}-source.zip`;
   for (const filename of await filesIn(result.outputPath)) {
     const contents = await readFile(path.join(result.outputPath, filename), 'utf8');
-    assert.ok(!contents.includes(privateUrl), filename);
     assert.ok(!contents.includes(legacyFilename), filename);
   }
   const oldSource = { ...manifest.assets[2], id: 'source', platform: 'source', filename: legacyFilename };
@@ -156,7 +173,6 @@ test('legacy source environment values are never read and source artifacts or pl
 
 test('the generated checksum download contains exactly the three public ZIPs and matches its published metadata', async () => {
   const { manifest, environment } = fixture();
-  environment.OGYGIA_DOWNLOAD_CHECKSUMS_URL = 'https://downloads.ogygia.org/SHA256SUMS';
   const result = await build(manifest, environment, { requireDownloads: true });
   const contents = await readFile(path.join(result.outputPath, 'SHA256SUMS'));
   assert.equal(contents.includes(13), false, 'The checksum file uses deterministic LF line endings.');
@@ -219,31 +235,16 @@ test('manifest-controlled text and URL attributes cannot inject HTML', async () 
   const html = await readFile(path.join(result.outputPath, 'hu/index.html'), 'utf8');
   assert.doesNotMatch(html, /<script>window|<img src=x/);
   assert.ok(html.includes('&lt;script&gt;'));
-  assert.ok(html.includes('&amp;name='));
-});
-
-test('HTTPS file pages and fragments are accepted; unsafe and placeholder URLs fail without echoing values', () => {
-  for (const value of ['https://mega.nz/file/public#public-key', 'https://downloads.ogygia.org/files/a.zip?download=1#checksum', 'https://files.public-assets.org:443/notices.zip']) {
-    assert.ok(safeDownloadUrl(value, 'fixture').startsWith('https://'));
-  }
-  const unsafe = [
-    'http://downloads.ogygia.org/file', 'javascript:alert(1)', 'data:text/plain,hello', '//downloads.ogygia.org/file',
-    'https://user:PRIVATE_PASSWORD@downloads.ogygia.org/file', 'https://localhost/file', 'https://intranet/file',
-    'https://127.0.0.1/file', 'https://2130706433/file', 'https://10.0.0.4/file', 'https://[::1]/file', 'https://[2001:db8::1]/file',
-    'https://server.internal/file', 'https://host.local/file', 'https://host.home.arpa/file', 'https://host.test/file',
-    'https://example.com/file', 'https://files.example.org/file', 'https://downloads.ogygia.org:8443/file',
-    'https://downloads.ogygia.org/file\nAuthorization:PRIVATE_SECRET', 'https://downloads.ogygia.org/%0d%0aPRIVATE_SECRET',
-    'https://downloads.ogygia.org/%c2%85PRIVATE_SECRET', 'https://downloads.ogygia.org/\u0085PRIVATE_SECRET', 'https://downloads.ogygia.org/%ZZ',
-    'https:\\downloads.ogygia.org\file', ' https://downloads.ogygia.org/file', 'https://downloads.ogygia.org/file name',
-  ];
-  for (const value of unsafe) {
-    assert.throws(() => safeDownloadUrl(value, 'fixture'), error => error.message === 'Unsafe download URL in fixture.', value);
-  }
+  assert.doesNotMatch(html, /downloads\.ogygia\.org|&amp;name=/);
 });
 
 test('malformed metadata and platform/download drift fail in both preview and final mode', () => {
   const cases = [
     m => { m.version = '9.8.7-alpha.6'; },
+    m => { m.version += '/../../outside'; },
+    m => { m.assets[0].filename += '?other=1'; },
+    m => { m.assets[0].filename = 'https://outside.example.test/file'; },
+    m => { m.assets[2].id = ['notices']; },
     m => { m.sourceCommit = 'short-commit'; },
     m => { m.sourceCommit = 'g'.repeat(40); },
     m => { m.assets[0].filename = '../private.env'; },
@@ -271,19 +272,16 @@ test('malformed metadata and platform/download drift fail in both preview and fi
   }
 });
 
-test('every required URL and identity field is mandatory in final mode', () => {
-  for (const field of ['sourceCommit', ...Object.values(downloadEnvironment)]) {
-    const { manifest, environment } = fixture();
-    if (field === 'sourceCommit') manifest.sourceCommit = null;
-    else delete environment[field];
-    assert.throws(() => validateManifest(manifest, environment, true), /Final build requires/);
-    assert.ok(validateManifest(manifest, environment, false).assets.some(asset => !asset.ready));
-  }
+test('final builds require the build commit and complete metadata for every release asset', () => {
+  const { manifest, environment } = fixture();
+  manifest.sourceCommit = null;
+  assert.throws(() => validateManifest(manifest, environment, true), /Final build requires/);
+  assert.ok(validateManifest(manifest, environment, false).assets.every(asset => !asset.ready && asset.url === null));
   for (const field of ['bytes', 'sha256']) {
-    for (const assetId of Object.keys(downloadEnvironment)) {
-      const { manifest, environment } = fixture();
-      manifest.assets.find(asset => asset.id === assetId)[field] = null;
-      assert.throws(() => validateManifest(manifest, environment, true), /Final build requires/);
+    for (const asset of manifest.assets) {
+      const complete = fixture().manifest;
+      complete.assets.find(item => item.id === asset.id)[field] = null;
+      assert.throws(() => validateManifest(complete, environment, true), /Final build requires/);
     }
   }
 });
@@ -294,11 +292,9 @@ test('failed final validation leaves previous output byte-for-byte intact and cr
   const filenames = await filesIn(result.outputPath);
   const before = await Promise.all(filenames.map(filename => readFile(path.join(result.outputPath, filename))));
   const siblings = await readdir(path.dirname(result.outputPath));
-  for (const changes of [
-    { environment: { ...environment, OGYGIA_DOWNLOAD_NOTICES_URL: undefined } },
-    { environment: { ...environment, OGYGIA_DOWNLOAD_WINDOWS_URL: 'https://PRIVATE_TOKEN@localhost/file' } },
-  ]) {
-    await assert.rejects(buildWebsite({ manifestPath: result.manifestPath, outputPath: result.outputPath, requireDownloads: true, ...changes }));
+  for (const invalid of [template, { ...manifest, sourceCommit: 'invalid' }]) {
+    await writeFile(result.manifestPath, JSON.stringify(invalid));
+    await assert.rejects(buildWebsite({ manifestPath: result.manifestPath, outputPath: result.outputPath, requireDownloads: true, environment }));
     assert.deepEqual(await filesIn(result.outputPath), filenames);
     assert.deepEqual(await Promise.all(filenames.map(filename => readFile(path.join(result.outputPath, filename)))), before);
     assert.deepEqual(await readdir(path.dirname(result.outputPath)), siblings);
@@ -555,6 +551,8 @@ test('privacy publication flag accepts the short notice and final builds reject 
   for (const language of ['en','hu']) {
     const privacy=await readFile(path.join(result.outputPath,language,'privacy.html'),'utf8');
     assert.match(privacy,/id="analytics-consent"/);
+    assert.match(privacy,/GitHub Releases/);
+    assert.ok(privacy.includes('href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"'));
     assert.doesNotMatch(privacy,/\[[A-Z]+:|preview-banner/);
   }
 });
@@ -570,10 +568,17 @@ test('privacy readiness only requires both texts and renderer escapes raw HTML',
   assert.match(html, /&lt;script&gt;/);
 });
 
-test('all ready CTA downloads have public metadata while checksum navigation stays same-origin', async () => {
+test('all five download links and public metadata use the same release despite stale hosting settings', async () => {
   const {manifest,environment} = fixture();
+  environment.OGYGIA_DOWNLOAD_WINDOWS_URL = 'https://downloads.ogygia.org/stale.zip';
+  environment.OGYGIA_DOWNLOAD_DEPLOYMENT_URL = 'https://localhost/old';
+  environment.OGYGIA_DOWNLOAD_NOTICES_URL = 'javascript:alert(1)';
   environment.OGYGIA_DOWNLOAD_CHECKSUMS_URL = '/SHA256SUMS';
   const result = await build(manifest, environment, {requireDownloads:true});
+  const urls = manifest.assets.map(asset => downloadBase + asset.filename);
+  const windowsUrl = downloadBase + manifest.assets.find(asset => asset.id === 'windows').filename;
+  const emitted = JSON.parse(await readFile(path.join(result.outputPath, 'release.json'), 'utf8'));
+  assert.deepEqual(emitted.assets.map(asset => asset.url), urls);
   for (const filename of ['index.html','en/index.html','hu/index.html']) {
     const html = await readFile(path.join(result.outputPath,filename),'utf8');
     const downloads = [...html.matchAll(/<a\b[^>]*\bdata-download(?:\s|>)[^>]*>/g)].map(match => match[0]);
@@ -584,9 +589,8 @@ test('all ready CTA downloads have public metadata while checksum navigation sta
       if (link.includes('data-platform')) assert.match(link, /data-version="0\.2\.0-alpha\.4"/);
       else assert.doesNotMatch(link, /data-version/);
     }
-    const checksum = downloads.find(link => link.includes('SHA256SUMS'));
-    assert.equal(new URL(checksum.match(/href="([^"]+)"/)[1], `https://ogygia.vargajoe.eu/${filename}`).href,
-      'https://ogygia.vargajoe.eu/SHA256SUMS');
+    assert.match(html, /GitHub Releases/);
+    assert.deepEqual(downloads.map(link => link.match(/href="([^"]+)"/)[1]), [windowsUrl, ...urls]);
     const releaseLink = html.match(/<a[^>]*href="[^"]*release\.json"[^>]*>/)[0];
     assert.doesNotMatch(releaseLink, /data-download/);
   }

@@ -28,6 +28,31 @@ or signing keys.
   `python scripts/distribution_terms.pyc --image` inside the image.
   Never publish the regression stage.
 
+## Stage an alpha release
+
+Use the application commit for the release tag. The website may be built
+from a later commit that records the package hashes. Run
+`python scripts/prepare_alpha_release.py --help` for the required inputs.
+Use `--source-checkout` to select the clean application checkout when
+preparing the website in a separate working directory.
+
+1. Run the full CI checks on that commit. Build the Windows portable package
+   and run both packaged archive and SMTP checks on the same extracted files.
+2. With the version tag checked out locally, run `scripts/publish_docker_image.ps1`
+   with the CI receipt and `-CollectSources`. Omit `-Push` for local tests.
+3. Pass those receipts, the Windows package and the component source directory
+   to the preparer with `--local-candidate` and a fresh output under `.build/`.
+   The four files in `candidate/` are for verification only. The script keeps
+   source archives separate and makes no registry or GitHub changes.
+4. For distribution, run the preparer without `--local-candidate` using the
+   verified registry receipt and matching component sources. Compare the four
+   files in `upload/` with the website manifest. If the image digest or package
+   bytes differ, regenerate the manifest and test the site again.
+5. Attach the three versioned ZIPs and `SHA256SUMS` to the matching GitHub
+   release. Arrange the required component source access described below.
+   Verify each download against the signed-out GitHub response before
+   deploying the [release site](../website/README.md).
+
 ## Before distribution
 
 Match the build commit, dependency inventories and image digest. Preserve

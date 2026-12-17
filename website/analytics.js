@@ -145,7 +145,7 @@
       return;
     }
     if (!active) return;
-    const download = anchor.hasAttribute('data-download') || destination.hostname === 'mega.nz';
+    const download = anchor.hasAttribute('data-download');
     if (!download && (destination.origin === location.origin || ownApp)) return;
     const parameters = {send_to:config.measurementId, app_name:config.appName,
       link_host:destination.hostname, lang:config.page.lang};

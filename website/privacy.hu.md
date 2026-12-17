@@ -6,7 +6,7 @@ Ez az Ogygia nyilvános bemutató- és letöltőoldala. Az analitika csak ezt a 
 
 A Google Analytics 4 csak az Elfogadom választás után töltődik be. Előtte és elutasításkor nem küldünk analitikai kérést. Csak az analitikai tárolás engedélyezett; a hirdetési jelek (ad_*) tiltottak maradnak.
 
-Az oldalmegnyitásokat (page_view), a letöltési kattintásokat (download_click) és a más külső linkekre kattintásokat (outbound_click) mérjük. Az oldal címét lekérdezés és töredék nélkül küldjük; a linkekből csak a cél hostneve, alkalmazáscsomagoknál a platform és a verzió kerül a mérésbe. Teljes letöltési URL-t, fájlnevet és letöltési kulcsot nem küldünk.
+Az oldalmegnyitásokat (page_view), a letöltési kattintásokat (download_click) és a más külső linkekre kattintásokat (outbound_click) mérjük. Az oldal címét lekérdezés és töredék nélkül küldjük. Kattintáskor csak a céloldal domainnevét (például github.com), alkalmazáscsomagoknál a platformot és a verziót is rögzítjük. Teljes letöltési URL-t és fájlnevet nem küldünk az analitikai szolgáltatásnak.
 
 A választásodat 180 napig tároljuk a vj-consent és vj-consent-explicit sütikben. A beállítás közös az azonos fődomainhez tartozó, részt vevő nyilvános VargaJoe-oldalakon: a .vargajoe.hu és a .vargajoe.eu külön választást tárol. Nyelvváltáskor nem adunk át hozzájárulást a két fődomain között. A korábbi, ezen a hoston mentett localStorage-választást egyszer vesszük át, ha még nincs közös beállítás; egy meglévő közös elutasítást nem ír felül régi elfogadás.
 
@@ -18,8 +18,8 @@ Nyisd meg a láblécben a Sütibeállításokat, és válaszd az Elutasítom gom
 
 ## Tárhely és letöltések
 
-Az oldalt a Netlify szolgálja ki, amely a működtetéshez kapcsolati és kérési adatokat kezelhet. A ZIP-ek letöltési linkjei külső szolgáltatóhoz vezethetnek. Az ellenőrzőösszeg-fájl erről a weboldalról tölthető le. A külső szolgáltatók saját adatvédelmi szabályai érvényesek.
+Az oldalt a Netlify szolgálja ki, amely a működtetéshez kapcsolati és kérési adatokat kezelhet. A ZIP-csomagok és a SHA256SUMS fájl letöltési linkjei a GitHub Releases oldalára vezetnek. A hivatkozások megnyitásakor a GitHub adatvédelmi szabályzata érvényes.
 
-[Google](https://policies.google.com/privacy) · [Netlify](https://www.netlify.com/privacy/)
+[Google](https://policies.google.com/privacy) · [Netlify](https://www.netlify.com/privacy/) · [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
 
 [Vissza a nyitóoldalra](/)

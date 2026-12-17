@@ -12,14 +12,10 @@ const repository = path.dirname(directory);
 const marker = '.ogygia-release-site';
 const markerContents = 'Ogygia generated release website v1\n';
 const version = '0.2.0-alpha.4';
-export const downloadEnvironment = Object.freeze({
-  windows: 'OGYGIA_DOWNLOAD_WINDOWS_URL',
-  deployment: 'OGYGIA_DOWNLOAD_DEPLOYMENT_URL',
-  notices: 'OGYGIA_DOWNLOAD_NOTICES_URL',
-  checksums: 'OGYGIA_DOWNLOAD_CHECKSUMS_URL',
-});
+const releaseDownloads = 'https://github.com/VargaJoe/ogygia-mail-vault/releases/download';
 const platformIds = ['windows', 'deployment', 'resources', 'linux', 'android'];
 const zipAssetIds = ['windows', 'deployment', 'notices'];
+const assetIds = [...zipAssetIds, 'checksums'];
 
 export function publicChecksumContents(assets) {
   const zipAssets = zipAssetIds.map(id => assets.find(asset => asset.id === id));
@@ -37,26 +33,7 @@ function textValue(value, field) {
   return value;
 }
 
-export function safeDownloadUrl(value, field) {
-  if (value === undefined || value === '') return null;
-  check(typeof value === 'string' && value.length <= 4096 && !/[\s\\\p{Cc}]/u.test(value), `Unsafe download URL in ${field}.`);
-  let decoded;
-  try { decoded = decodeURIComponent(value); } catch { throw new Error(`Unsafe download URL in ${field}.`); }
-  check(!/\p{Cc}/u.test(decoded), `Unsafe download URL in ${field}.`);
-  let url;
-  try { url = new URL(value); } catch { throw new Error(`Unsafe download URL in ${field}.`); }
-  const host = url.hostname.toLowerCase();
-  // File-page URLs can include a public fragment (for example, a decryption key).
-  // Only public DNS hostnames are accepted; no local hosts or IP literals.
-  check(url.protocol === 'https:' && !url.username && !url.password && (url.port === '' || url.port === '443')
-    && host.length <= 253 && host.includes('.') && !/^[\d.]+$/.test(host) && !host.includes(':')
-    && host.split('.').every(label => /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/.test(label))
-    && !/(?:^|\.)(?:localhost|local|internal|lan|home|home\.arpa|test|invalid|example|onion)$/.test(host)
-    && !/(?:^|\.)(?:example\.(?:com|org|net))$/.test(host), `Unsafe download URL in ${field}.`);
-  return url.href;
-}
-
-export function validateManifest(input, environment = {}, requireDownloads = false) {
+export function validateManifest(input, _environment, requireDownloads = false) {
   check(input && typeof input === 'object' && !Array.isArray(input), 'Manifest must be a JSON object.');
   check(input.version === version, `Manifest version must be ${version}.`);
   const sourceCommit = input.sourceCommit ?? null;
@@ -70,11 +47,11 @@ export function validateManifest(input, environment = {}, requireDownloads = fal
     check(platform.status === expectedStatus, `Invalid status for platform ${platform.id}.`);
     return { id: platform.id, title: textValue(platform.title, 'platform title'), status: expectedStatus };
   });
-  check(Array.isArray(input.assets) && input.assets.length === Object.keys(downloadEnvironment).length, 'Manifest must contain exactly four release assets.');
+  check(Array.isArray(input.assets) && input.assets.length === assetIds.length, 'Manifest must contain exactly four release assets.');
   const seenAssets = new Set();
   const seenFilenames = new Set();
   const assets = input.assets.map(asset => {
-    check(asset && Object.hasOwn(downloadEnvironment, asset.id) && !seenAssets.has(asset.id), 'Unknown or duplicate release asset.');
+    check(asset && assetIds.includes(asset.id) && !seenAssets.has(asset.id), 'Unknown or duplicate release asset.');
     seenAssets.add(asset.id);
     check(typeof asset.filename === 'string' && /^[a-z\d][a-z\d._-]{0,179}$/i.test(asset.filename) && !asset.filename.includes('..')
       && !seenFilenames.has(asset.filename.toLowerCase()), `Invalid or duplicate filename for ${asset.id}.`);
@@ -87,15 +64,12 @@ export function validateManifest(input, environment = {}, requireDownloads = fal
     const sha256 = asset.sha256 ?? null;
     check(bytes === null || (Number.isSafeInteger(bytes) && bytes > 0), `Invalid byte count for ${asset.id}.`);
     check(sha256 === null || (typeof sha256 === 'string' && /^[a-f\d]{64}$/i.test(sha256)), `Invalid SHA256 for ${asset.id}.`);
-    const suppliedUrl = environment[downloadEnvironment[asset.id]];
-    const url = asset.id === 'checksums' && suppliedUrl === '/SHA256SUMS' ? suppliedUrl
-      : safeDownloadUrl(suppliedUrl, downloadEnvironment[asset.id]);
-    const ready = Boolean(sourceCommit && bytes !== null && sha256 && url);
-    if (requireDownloads) check(ready, `Final build requires sourceCommit, bytes, SHA256 and ${downloadEnvironment[asset.id]} for ${asset.id}.`);
-    // Whitelist the emitted fields. Unknown manifest fields and environment values
-    // cannot become public output, even when supplied by the build environment.
+    const ready = Boolean(sourceCommit && bytes !== null && sha256);
+    if (requireDownloads) check(ready, `Final build requires sourceCommit, bytes and SHA256 for ${asset.id}.`);
+    // Both path components are exact matches for the supported release above.
+    const url = ready ? `${releaseDownloads}/v${input.version}/${asset.filename}` : null;
     return { id: asset.id, title: textValue(asset.title, 'asset title'), platform: expectedPlatform,
-      filename: asset.filename, bytes, sha256: sha256?.toLowerCase() ?? null, url: ready ? url : null, ready };
+      filename: asset.filename, bytes, sha256: sha256?.toLowerCase() ?? null, url, ready };
   });
   const checksumContents = publicChecksumContents(assets);
   const checksumAsset = assets.find(asset => asset.id === 'checksums');
