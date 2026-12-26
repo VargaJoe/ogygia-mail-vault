@@ -16,16 +16,15 @@ See [local background lifecycle and Linux/Android assessment](desktop-background
 
 ## Build and compatibility
 
-Build on Linux for the target CPU architecture. Python 3.10+, a compiler, SQLCipher
-4 with FTS5/trigram, the development headers needed by pysqlcipher3, and the selected
-renderer system libraries are required. Debian 13's SQLCipher packages are suitable; many older
-Debian/Ubuntu repositories provide SQLCipher 3 and fail the required preflight.
+Build on Linux for the target CPU architecture. Use Python 3.10+, the
+pinned sqlcipher3 binary wheel and the selected renderer system libraries.
+The wheel bundles SQLCipher 4.22.0, SQLite 3.55.0 and FTS5/trigram.
 The script deliberately refuses to package a plain SQLite or incompatible engine.
 
 On Debian 13, the usual dependencies are:
 
 ```bash
-sudo apt-get install python3-venv python3-dev build-essential pkg-config libsqlcipher-dev \
+sudo apt-get install python3-venv python3-dev build-essential pkg-config \
   libgl1 libegl1 libopengl0 libdbus-1-3 libnss3 libnspr4 libasound2t64 \
   libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
   libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxcomposite1 libxdamage1 \
@@ -53,9 +52,7 @@ sudo apt-get install python3-venv python3-dev python3-gi python3-gi-cairo \
   gnome-keyring dbus-user-session
 ```
 
-Provision a SQLCipher 4 FTS5/trigram binding first: Bookworm's system SQLCipher 3
-is insufficient. An isolated pre-provisioned Python environment can use a verified
-`sqlcipher3` binary binding; the build preflight checks the actual engine. GTK
+The build preflight checks the actual engine. GTK
 uses a `--system-site-packages` venv to access the apt-provided GI/cairo modules.
 It does not attempt to compile a newer PyGObject against Bookworm's older GI API.
 
@@ -96,8 +93,7 @@ SecretStorage, plus PySide6/QtPy/WebEngine for Qt or GI/cairo/GTK3/WebKit2 4.1 f
 Use `--renderer gtk` for Pi; without an explicit option, ARM64 selects GTK and
 x86-64 selects Qt. The frozen distribution reads its bundled renderer selection;
 `OGYGIA_DESKTOP_RENDERER=gtk|qt` or `PYWEBVIEW_GUI` is an explicit override that
-still requires the corresponding installed/bundled runtime. Either `pysqlcipher3` or `sqlcipher3` is accepted,
-as long as `scripts/check_sqlcipher_runtime.py` confirms SQLCipher 4 and FTS5/trigram.
+still requires the corresponding installed/bundled runtime. Use `scripts/check_sqlcipher_runtime.py` to check the pinned binding and FTS5/trigram.
 The spec collects the binding actually selected by storage. The optional
 `--skip-tests` flag is for a source tree verified separately and is recorded as a
 skip in the receipt; it does not bypass SQLCipher or packaged-startup checks.

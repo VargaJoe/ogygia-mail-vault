@@ -48,13 +48,21 @@ const redact = text => secrets.reduce((value,secret)=>secret ? value.split(secre
         await page.locator('#mainApp').waitFor({state:'visible'});
         await page.locator(`#accountFilter option[value="${fixture.normal_account_id}"]`).waitFor({state:'attached'});
     }
-    async function settings() {
+    async function settings(mailboxId = null) {
         await page.getByRole('button',{name:'Settings',exact:true}).click();
-        await page.getByRole('tab',{name:'SMTP test mail',exact:true}).click();
+        if (mailboxId === null) {
+            await page.getByRole('tab',{name:'SMTP test mail',exact:true}).click();
+            await page.getByRole('button',{name:'Create SMTP test account',exact:true}).click();
+        } else {
+            await page.getByRole('tab',{name:'Accounts',exact:true}).click();
+            await page.locator(`#accountList [data-acct-id="${mailboxId}"]`).getByRole('button',{name:'Account settings',exact:true}).click();
+        }
         await page.locator('#capture-name').waitFor({state:'visible'});
         await page.waitForFunction(()=>!document.getElementById('capture-name').disabled);
     }
     async function closeSettings() {
+        await page.locator('#accountSettingsDialog').getByRole('button',{name:'Close',exact:true}).click();
+        await page.locator('#accountSettingsDialog').waitFor({state:'detached'});
         await page.getByRole('dialog',{name:'Settings',exact:true}).getByRole('button',{name:'Close',exact:true}).click();
         await page.locator('#settingsModal').waitFor({state:'detached'});
     }
@@ -137,7 +145,7 @@ const redact = text => secrets.reduce((value,secret)=>secret ? value.split(secre
             assert(heading.subject<=heading.toolbar+1,'Mobile subject and reader actions overlap');
             await noOverflow('390px capture reader');await screenshot('capture-reader-mobile.png');
             await page.locator('#mobileReaderBack').click();await page.locator('#readingPane').waitFor({state:'hidden'});
-            await settings();assert.equal(await page.locator('#capturePassword').inputValue(),'');
+            await settings(runtime.mailbox_id);assert.equal(await page.locator('#capturePassword').inputValue(),'');
             await noOverflow('390px capture Settings');await screenshot('capture-settings-mobile.png');await closeSettings();
             receipt.checks.push('UI create is default-off; UI enable binds real listener; UI self-test reads captured Bcc envelope and retained MIME');
             await signOut();
@@ -159,7 +167,7 @@ const redact = text => secrets.reduce((value,secret)=>secret ? value.split(secre
             const downloaded=await attachment,target=path.join(directory,'capture-fixture-downloaded.txt');await downloaded.saveAs(target);
             assert.equal(fs.readFileSync(target,'utf8'),'Disposable SMTP attachment bytes.\n');
             await screenshot('after-close-reader-desktop.png');
-            await settings();await page.locator('#captureMailbox').selectOption(String(runtime.mailbox_id));
+            await settings(runtime.mailbox_id);assert.equal(await page.locator('#captureMailbox').inputValue(),String(runtime.mailbox_id));
             await page.locator('#captureRunId').fill(fixture.run_id);await page.getByRole('button',{name:'Find run messages',exact:true}).click();
             await page.locator('#captureEvents').getByRole('button',{name:'Read captured message',exact:true}).waitFor();
             const deleting=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/messages') && response.request().method()==='DELETE');

@@ -2,25 +2,25 @@
   "format_version": 1,
   "licenses": [
     {
-      "file": "SQLCipher-4.12.0-LICENSE.txt",
+      "file": "SQLCipher-4.22.0-LICENSE.txt",
       "sha256": "2a2826f6acf46fa650730cf42cbb22a642be33a7ef119c9c4f4bf6daf3bef48e",
-      "source": "https://raw.githubusercontent.com/sqlcipher/sqlcipher/v4.12.0/LICENSE.txt",
+      "source": "https://raw.githubusercontent.com/sqlcipher/sqlcipher/v4.22.0/LICENSE.txt",
       "component": "SQLCipher",
-      "version": "4.12.0"
+      "version": "4.22.0"
     },
     {
       "file": "SQLite-LICENSE.md",
       "sha256": "595e823c2ada6c839679e693bee1f4d7f88e2d34ac99a913ae41e3d43fb10c7d",
-      "source": "https://raw.githubusercontent.com/sqlcipher/sqlcipher/v4.12.0/SQLITE_LICENSE.md",
+      "source": "https://raw.githubusercontent.com/sqlcipher/sqlcipher/v4.22.0/SQLITE_LICENSE.md",
       "component": "SQLite (within SQLCipher)",
-      "version": "4.12.0"
+      "version": "4.22.0"
     },
     {
-      "file": "OpenSSL-3.6.0-LICENSE.txt",
+      "file": "OpenSSL-3.5.10-LICENSE.txt",
       "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
-      "source": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.6.0/LICENSE.txt",
+      "source": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.5.10/LICENSE.txt",
       "component": "OpenSSL (SQLCipher wheel)",
-      "version": "3.6.0"
+      "version": "3.5.10"
     },
     {
       "file": "OpenSSL-3.0.11-LICENSE.txt",

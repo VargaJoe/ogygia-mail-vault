@@ -122,7 +122,7 @@ Delegated jobs retain their stable key principal boundary. Archive routes take
 the existing key-administration gate and authorize again before touching SQL or
 returning a download; key rotation or scope narrowing that wins that gate is
 observed before the next accepted batch. Failed preview batches use a complete
-transaction rollback before recording failure, including on the production
+transaction rollback before recording failure, including on the legacy
 `pysqlcipher3` adapter that implicitly commits SQL SAVEPOINT statements.
 
 ## Large exports and limits

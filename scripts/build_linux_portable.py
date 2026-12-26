@@ -39,7 +39,7 @@ def main() -> None:
         subprocess.run([python, "-m", "venv", *(["--system-site-packages"] if args.renderer == "gtk" else []),
                         str(venv)], check=True)
         python = str(venv / "bin/python")
-        subprocess.run([python, "-m", "pip", "install", "-r",
+        subprocess.run([python, "-m", "pip", "install", "--only-binary=sqlcipher3", "-r",
                         str(ROOT / ("requirements-linux-gtk.txt" if args.renderer == "gtk" else "requirements-linux-desktop.txt")), "-r",
                         str(ROOT / "requirements-test.txt")], check=True)
 

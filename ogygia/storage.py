@@ -17,9 +17,12 @@ import json
 import logging
 import os
 import threading
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from sqlcipher3 import dbapi2 as sqlcipher
 
 from .workspace_store import WorkspaceStorageMixin
 from .outbound_store import OutboundStorageMixin
@@ -33,26 +36,26 @@ from .permissions import effective_slot
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
-# Try the server and portable SQLCipher packages; plain sqlite is dev-only.
-# ---------------------------------------------------------------------------
-try:
-    from pysqlcipher3 import dbapi2 as sqlcipher  # type: ignore[import-untyped]
 
-    _HAS_SQLCIPHER = True
-except ImportError:
-    try:
-        from sqlcipher3 import dbapi2 as sqlcipher  # type: ignore[import-untyped,no-redef]
-
-        _HAS_SQLCIPHER = True
-    except ImportError:
-        import sqlite3 as sqlcipher  # type: ignore[no-redef]
-
-        _HAS_SQLCIPHER = False
-        logger.warning(
-            "No SQLCipher package installed – falling back to plain sqlite3. "
-            "Encryption will NOT be available."
+def _check_engine(cipher_version: str, sqlite_version: str) -> None:
+    cipher = tuple(map(int, cipher_version.split()[0].split(".")))
+    sqlite = tuple(map(int, sqlite_version.split(".")))
+    if cipher < (4, 22, 0) or sqlite < (3, 51, 3):
+        raise RuntimeError(
+            f"Unsupported SQLCipher {cipher_version} / SQLite {sqlite_version}. "
+            "Install the sqlcipher3 wheel pinned in requirements.txt."
         )
+
+
+# Probe once before accessing any vault. An unsupported build must not open
+# encrypted storage through a different adapter or a plaintext fallback.
+with closing(sqlcipher.connect(":memory:")) as _probe:
+    _cipher_row = _probe.execute("PRAGMA cipher_version").fetchone()
+    if not _cipher_row:
+        raise RuntimeError("The installed sqlcipher3 binding lacks SQLCipher support.")
+    _check_engine(_cipher_row[0], sqlcipher.sqlite_version)
+
+_HAS_SQLCIPHER = True
 
 # ---------------------------------------------------------------------------
 # SQL schema  (v2 – adds accounts table, account_id FK on emails & folders)
@@ -496,9 +499,8 @@ class OgygiaStorage(RelayStorageMixin, CaptureStorageMixin, ArchiveStorageMixin,
         """Open a raw connection with a password string."""
         conn = sqlcipher.connect(str(self.vault_path), check_same_thread=False)
         cur = conn.cursor()
-        if _HAS_SQLCIPHER:
-            cur.execute(f"PRAGMA key = '{_escape_pragma(password)}'")
-            cur.execute("PRAGMA cipher_compatibility = 4")
+        cur.execute(f"PRAGMA key = '{_escape_pragma(password)}'")
+        cur.execute("PRAGMA cipher_compatibility = 4")
         # Best-effort read-path tuning for faster first queries on larger vaults.
         try:
             cur.execute("PRAGMA temp_store = MEMORY")

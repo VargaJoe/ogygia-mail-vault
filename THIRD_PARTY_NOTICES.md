@@ -18,20 +18,17 @@ analysis remains the authority for which code is shipped.
 
 - **SQLCipher Community Edition** is included under its BSD license. This
   product includes software developed by **Zetetic LLC** and the **SQLite
-  Project**. Its license grant is reproduced in `notices/upstream/` for Windows,
-  or the installed Debian copyright files under `notices/debian/` for Docker.
+  Project**. Its license grant is reproduced in `notices/upstream/` for Windows
+  and Docker.
   [Zetetic licensing and attribution guidance](https://www.zetetic.net/sqlcipher/license/).
-- **sqlcipher3 0.6.2** includes the Python binding's Gerhard Häring zlib-style
-  license, SQLCipher 4.12.0 Community Edition and statically linked OpenSSL
-  3.6.0. Its wheel metadata says MIT, but its actual license text is preserved
-  without replacing it with that metadata label. The Linux **pysqlcipher3**
-  binding uses the SQLCipher library provided by Debian.
-  [Binding source and license](https://github.com/coleifer/sqlcipher3/tree/0.6.2),
-  [wheel OpenSSL dependency](https://github.com/coleifer/sqlcipher3/blob/0.6.2/conanfile.py).
+- **sqlcipher3 0.7.0** includes the Python binding's Gerhard Häring zlib-style
+  license, SQLCipher 4.22.0 Community Edition (SQLite 3.55.0) and statically
+  linked OpenSSL 3.5.10 on Windows and Linux.
+  [Binding source and license](https://github.com/coleifer/sqlcipher3/tree/0.7.0).
 - **OpenSSL** is used by Python's TLS support, and by SQLCipher. This product
   includes software developed by the OpenSSL Project for use in the OpenSSL
   Toolkit. The audited Windows Python 3.12.1 DLLs use OpenSSL 3.0.11; the
-  SQLCipher wheel separately includes 3.6.0. Both use Apache License 2.0.
+  SQLCipher wheel separately includes 3.5.10. Both use Apache License 2.0.
   [OpenSSL licenses](https://openssl-library.org/source/license/).
 - **Python** is included in the portable application under the PSF and
   historical licenses in its own `LICENSE` file. The Windows license also

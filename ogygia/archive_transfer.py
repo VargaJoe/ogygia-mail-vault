@@ -486,7 +486,7 @@ class ArchiveStorageMixin:
                 try:
                     self._archive_preview_batch(conn, job, batch_size)
                 except (ValueError, zipfile.BadZipFile, RuntimeError, NotImplementedError, OverflowError):
-                    # The production pysqlcipher3 adapter implicitly commits
+                    # The legacy pysqlcipher3 adapter implicitly commits
                     # before SAVEPOINT/RELEASE statements. Roll back the whole
                     # batch using the connection API instead, then record its
                     # safe failure in a fresh transaction. A crash between the

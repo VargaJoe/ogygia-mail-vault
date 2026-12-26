@@ -34,7 +34,7 @@ BUILD_TOOLS = {
 TEST_TOOLS = {"httpx", "httpcore", "certifi"}
 REQUIRED_RUNTIME = {
     "fastapi", "uvicorn", "python-dotenv", "python-multipart", "pydantic",
-    "pynacl", "aiosmtpd",
+    "pynacl", "aiosmtpd", "sqlcipher3",
 }
 
 
@@ -82,8 +82,6 @@ def package_licenses(output: Path, desktop: bool = False) -> tuple[list[dict], d
     packages = sorted(metadata.distributions(), key=lambda dist: normalize(dist.metadata["Name"]))
     installed = {normalize(dist.metadata["Name"]): dist for dist in packages}
     missing = REQUIRED_RUNTIME - installed.keys()
-    missing.add("sqlcipher3" if sys.platform == "win32" else "pysqlcipher3")
-    missing -= installed.keys()
     if sys.platform == "win32":
         missing |= {"pywebview", "pythonnet", "clr-loader", "proxy-tools"} - installed.keys()
     if missing:
@@ -116,7 +114,7 @@ def package_licenses(output: Path, desktop: bool = False) -> tuple[list[dict], d
             "project_urls": dist.metadata.get_all("Project-URL", []),
             "home_page": dist.metadata.get("Home-page"), "license_files": files,
         }
-        if name in {"sqlcipher3", "proxy-tools"}:
+        if name == "proxy-tools":
             entry["license_note"] = (
                 "Metadata label differs from upstream license text; preserve the actual text."
             )
@@ -142,10 +140,7 @@ def python_license(output: Path) -> dict:
 
 
 def sqlcipher_runtime() -> dict:
-    if sys.platform == "win32":
-        from sqlcipher3 import dbapi2 as sqlcipher
-    else:
-        from pysqlcipher3 import dbapi2 as sqlcipher
+    from sqlcipher3 import dbapi2 as sqlcipher
     connection = sqlcipher.connect(":memory:")
     try:
         row = connection.execute("PRAGMA cipher_version").fetchone()
@@ -158,7 +153,7 @@ def sqlcipher_runtime() -> dict:
 
 def windows_native(installed: dict, provenance: dict, output: Path) -> dict:
     """Reject changed native packages until their upstream license basis is reviewed."""
-    expected = {"sqlcipher3": "0.6.2", "pythonnet": "3.1.0", "pywebview": "6.2.1"}
+    expected = {"pythonnet": "3.1.0", "pywebview": "6.2.1"}
     for name, version in expected.items():
         if installed[name].version != version:
             raise RuntimeError(f"Review native licenses for {name} {installed[name].version}; audited {version}")
@@ -183,17 +178,22 @@ def windows_native(installed: dict, provenance: dict, output: Path) -> dict:
         result[component] = {"version": data["version"], "source": data["source"],
                              "verified_files": data["files"]}
 
-    sql_dist = installed["sqlcipher3"]
-    modules = list(Path(sql_dist.locate_file("sqlcipher3")).glob("_sqlite3*.pyd"))
+    return result
+
+
+def sqlcipher_native(sql_dist: metadata.Distribution) -> dict:
+    if sql_dist.version != "0.7.0":
+        raise RuntimeError(f"Review sqlcipher3 native dependency version {sql_dist.version}")
+    suffix = "pyd" if sys.platform == "win32" else "so"
+    modules = list(Path(sql_dist.locate_file("sqlcipher3")).glob(f"_sqlite3*.{suffix}"))
     if len(modules) != 1:
         raise RuntimeError("Cannot identify SQLCipher native extension")
     data = modules[0].read_bytes()
     versions = sorted(set(match.decode("ascii") for match in
                           re.findall(rb"OpenSSL [0-9]+\.[0-9]+\.[0-9]+[^\x00\r\n]{0,40}", data)))
-    if not any(version.startswith("OpenSSL 3.6.0 ") for version in versions):
+    if not any(version.startswith("OpenSSL 3.5.10 ") for version in versions):
         raise RuntimeError("Review SQLCipher wheel's statically linked OpenSSL license version")
-    result["sqlcipher3"] = {"native_sha256": digest(modules[0]), "embedded_openssl": versions}
-    return result
+    return {"native_sha256": digest(modules[0]), "embedded_openssl": versions}
 
 
 def debian_licenses(output: Path) -> dict:
@@ -217,10 +217,9 @@ def debian_licenses(output: Path) -> dict:
         if license_file.is_file():
             files.append(copy_file(license_file, output / "debian" / "common-licenses" / license_file.name, output))
     names = {item["binary_package"].split(":")[0] for item in packages}
-    for required in ("libsqlcipher", "libssl"):
-        if not any(name.startswith(required) and (Path("/usr/share/doc") / name / "copyright").is_file()
-                   for name in names):
-            raise RuntimeError(f"Required Debian native license absent: {required}")
+    if not any(name.startswith("libssl") and (Path("/usr/share/doc") / name / "copyright").is_file()
+               for name in names):
+        raise RuntimeError("Required Debian native license absent: libssl")
     return {"packages": packages, "license_files": files,
             "source_delivery": "Exact corresponding-source artifact must accompany published image; pointers alone are not a compliance claim."}
 
@@ -284,10 +283,12 @@ def assemble(output: Path, desktop: bool = False) -> dict:
         "python_distributions": packages, "frontend": frontend(output),
         "upstream_licenses": provenance["licenses"],
     }
+    if inventory["sqlcipher_runtime"] != {"version": "4.22.0 community", "sqlite_version": "3.55.0"}:
+        raise RuntimeError("Review the SQLCipher and SQLite versions bundled in the wheel")
+    inventory["sqlcipher_native"] = sqlcipher_native(installed["sqlcipher3"])
     if sys.platform == "win32":
-        if inventory["sqlcipher_runtime"]["version"] != "4.12.0 community":
-            raise RuntimeError("Review Windows SQLCipher engine's changed license version")
         inventory["windows_native"] = windows_native(installed, provenance, output)
+        inventory["windows_native"]["sqlcipher3"] = inventory["sqlcipher_native"]
     elif sys.platform.startswith("linux"):
         inventory["debian"] = debian_licenses(output)
     else:

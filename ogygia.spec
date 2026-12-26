@@ -5,7 +5,6 @@ import sys
 import os
 import platform
 import sysconfig
-from importlib.util import find_spec
 
 from pathlib import Path
 
@@ -16,8 +15,7 @@ ROOT = Path(SPECPATH)
 STATIC_DIR = ROOT / "ogygia" / "static"
 
 webview_datas, webview_binaries, webview_hiddenimports = collect_all("webview")
-sqlcipher_package = "pysqlcipher3" if sys.platform.startswith("linux") and find_spec("pysqlcipher3") else "sqlcipher3"
-sqlcipher_datas, sqlcipher_binaries, sqlcipher_hiddenimports = collect_all(sqlcipher_package)
+sqlcipher_datas, sqlcipher_binaries, sqlcipher_hiddenimports = collect_all("sqlcipher3")
 is_linux = sys.platform.startswith("linux")
 renderer = os.getenv("OGYGIA_DESKTOP_RENDERER", "gtk" if platform.machine().lower() in {"aarch64", "arm64"} else "qt")
 linux_imports = []

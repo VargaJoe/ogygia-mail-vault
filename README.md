@@ -63,15 +63,11 @@ compatibility limits. Linux desktop and Android build instructions are for devel
 ### Prerequisites
 
 - Python 3.10+ and Node.js 22
-- SQLCipher 4 with **FTS5 and its trigram tokenizer** for the encrypted search index
-  - **Debian 13 (trixie)**: `sudo apt install build-essential libsqlcipher-dev pkg-config`. The production Docker image uses this supported runtime.
-  - **Ubuntu**: the stock SQLCipher 3 library is insufficient. Use Docker or a custom SQLCipher 4 build with `--enable-fts5` and trigram support.
-  - **macOS**: `brew install sqlcipher`; verify the installed Python binding with the preflight below.
-  - **Windows**: use a SQLCipher 4 Python binding with FTS5/trigram support, or use Docker.
-
-Custom builds must include FTS5 (`--enable-fts5`) and the trigram tokenizer. Check
-the loaded Python binding after installing dependencies; an installed library or
-package name alone does not establish these capabilities.
+- Install the pinned `sqlcipher3==0.7.0` binary wheel. Windows x64 and Linux
+  amd64/arm64 builds use SQLCipher 4.22.0 with SQLite 3.55.0, FTS5 and trigram.
+  Use a fresh environment when upgrading from a system SQLCipher adapter.
+  Storage requires SQLCipher 4.22+ and SQLite 3.51.3+ before it opens a vault.
+  The encrypted format stays at SQLCipher compatibility 4 and vault schema 21.
 
 ### Install & Run
 
@@ -85,9 +81,9 @@ python -m venv venv
 source venv/bin/activate  # or venv\Scripts\activate on Windows
 
 # Install dependencies
-pip install -r requirements.txt
+pip install --only-binary=sqlcipher3 -r requirements.txt
 
-# Verify SQLCipher 4, FTS5 and trigram support before opening a vault
+# Verify SQLCipher 4.22+, FTS5 and trigram support before opening a vault
 python scripts/check_sqlcipher_runtime.py
 
 # Build the web UI with Node.js 22 and Python
@@ -253,7 +249,7 @@ Manjaro PC needs a separate **x86_64** build. See
 ### Alpha releases and versioning
 
 The Python package and runtime currently use the PEP 440 prerelease version
-`0.2.0a4`. Its corresponding Git tag is `v0.2.0-alpha.4`. Application versions
+`0.2.0a5` for development. The published tester packages remain at `v0.2.0-alpha.4`. Application versions
 and the independently versioned remote API contract (`api_version`) are kept
 separate so compatible clients and servers do not need identical build numbers.
 
