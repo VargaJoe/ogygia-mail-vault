@@ -5,6 +5,7 @@ let syncPollRequestActive = false;
 let syncProgressHideTimer = null;
 let syncPollingEnabled = false;
 let syncWasInProgress = false;
+let lastIdleJob = null;
 
 function formatSyncDuration(seconds) {
     const value = Math.max(0, Math.round(Number(seconds) || 0));
@@ -229,6 +230,13 @@ async function pollSync() {
             return;
         }
         setSyncControlsRunning(false);
+        if (data.job?.initiator?.type === 'idle' && data.job.id !== lastIdleJob) {
+            lastIdleJob = data.job.id;
+            if (!syncWasInProgress && hasPermission('read') && countSyncDownloads(data.last_result) > 0) {
+                showSyncResultStatus(data.last_result);
+                loadEmails(); loadFolders(); loadLabels();
+            }
+        }
         if (!syncWasInProgress) {
             if (!hasIdentityWarning && !document.getElementById('syncIdentityWarning').classList.contains('hidden')) {
                 renderSyncProgress(data.progress, false);
@@ -258,6 +266,7 @@ async function pollSync() {
 }
 
 function resetSyncUi() {
+    lastIdleJob = null;
     syncPollRequestActive = false;
     syncPollingEnabled = false;
     syncWasInProgress = false;

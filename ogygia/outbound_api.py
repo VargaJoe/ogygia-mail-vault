@@ -9,6 +9,7 @@ from fastapi.responses import Response
 from fastapi.security import HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
+from .mail_oauth import smtp_credentials
 from .outbound_store import OutboundConflict, check_target
 from .outbound_transport import SMTPTransport, normalize_message, envelope_addresses
 
@@ -230,7 +231,7 @@ def install_routes(app, context):
                 account = ctx.vault.get_account(account_id)
                 if account.get("source_kind") == "smtp_capture":
                     raise HTTPException(400, "Capture accounts require separate outgoing SMTP authentication.")
-                resolved.update(username=account["imap_user"], password=account["imap_pass"])
+                resolved.update(call(smtp_credentials, ctx.vault, account))
             call(SMTPTransport, resolved)  # Validates only. This does not connect.
             call(ctx.vault.outbound_save_settings, account_id, settings)
             return public_settings(settings)
@@ -245,7 +246,7 @@ def install_routes(app, context):
                 account = ctx.vault.get_account(account_id)
                 if account.get("source_kind") == "smtp_capture":
                     raise HTTPException(400, "Capture accounts require separate outgoing SMTP authentication.")
-                settings.update(username=account["imap_user"], password=account["imap_pass"])
+                settings.update(call(smtp_credentials, ctx.vault, account))
             result = call(SMTPTransport, settings).test_connection()
             if result["status"] != "connected":
                 raise HTTPException(400, {"code": result["error_code"], "message": "SMTP connection test failed. No message was sent."})

@@ -3,7 +3,7 @@
 When upgrading a v18 vault, the v19 migration creates the
 encrypted archive tables without replacing mail, attachments or key slots.
 Existing delegated grants remain unchanged; importing needs explicit delegation.
-This alpha uses schema 21. Back up before upgrading. An older application may
+The alpha.6 development build uses schema 22. Back up before upgrading. An older application may
 reject a migrated vault. Always restore to a new vault.
 
 Archive import requires the separate `import` grant. Existing `read`, `write`,

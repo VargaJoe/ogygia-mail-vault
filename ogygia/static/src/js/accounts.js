@@ -99,6 +99,91 @@ function showAccountForm(acct) {
     else if (!hasPermission('manage_accounts') && !hasPermission('manage_sync')) requirePermission('manage_accounts');
     return openAccountSettings(acct?.id ?? null, {account:acct || null});
 }
+function reflectMailAuth(provider) {
+    const connected = Boolean(provider);
+    const local = clientMode === 'local';
+    document.getElementById('oauthHelp').classList.toggle('hidden', !local);
+    document.getElementById('acctPass').parentElement.classList.toggle('hidden', connected || !hasPermission('manage_accounts'));
+    for (const id of ['acctHost', 'acctUser', 'acctPort', 'acctSsl', 'acctPass']) {
+        document.getElementById(id).disabled = connected || !hasPermission('manage_accounts');
+    }
+    const label = provider === 'gmail' ? 'Gmail' : 'Outlook';
+    document.getElementById('oauthMode').textContent = connected ? label + ' OAuth connected' : 'Password or app password';
+    document.getElementById('oauthDisconnect').classList.toggle('hidden', !local || !connected);
+    document.getElementById('oauthGmail').classList.toggle('hidden', !local || (connected && provider !== 'gmail'));
+    document.getElementById('oauthOutlook').classList.toggle('hidden', !local || (connected && provider !== 'outlook'));
+}
+
+function clearOAuthLink() {
+    const link = document.getElementById('oauthLink');
+    link.removeAttribute('href');
+    link.classList.add('hidden');
+}
+
+async function changeMailAuth(provider) {
+    requireOwner();
+    const state = accountSettingsState;
+    if (clientMode !== 'local' || !accountSettingsIsCurrent(state) || state.busy || state.oauthPending) return;
+    const status = document.getElementById('oauthStatus');
+    if (!state.accountId || state.dirty.imap) {
+        status.textContent = 'Save your IMAP settings first. Leave the password blank for a new OAuth account.';
+        return;
+    }
+    if (!confirm(provider ? 'After mailbox verification, replace the saved IMAP credential with OAuth? SMTP will follow if it reuses IMAP authentication.' :
+        'Remove local tokens and turn off IDLE? Save a new password or reconnect before syncing. Revoke consent separately at the provider.')) return;
+    const base = `/accounts/${state.accountId}/oauth`;
+    const request = (suffix, body) => api(base + suffix, {method:body ? 'POST' : 'DELETE', body:JSON.stringify(body), signal:state.abort.signal});
+    const alive = () => accountSettingsIsCurrent(state);
+    state.oauthPending = true;
+    const inputs = ['acctHost', 'acctUser', 'acctPort', 'acctSsl', 'acctPass', 'acctIdle'].map(id => document.getElementById(id));
+    const previous = inputs.map(node => node.disabled);
+    inputs.forEach(node => { node.disabled = true; });
+    let completed = false;
+    try {
+        if (provider) {
+            status.textContent = 'Preparing sign-in…';
+            const {url, flow} = await request('/start', {provider});
+            if (!alive()) return;
+            state.oauthFlow = flow;
+            const expected = provider === 'gmail' ? 'https://accounts.google.com' : 'https://login.microsoftonline.com';
+            if (new URL(url).origin !== expected) throw new Error('Unexpected sign-in address.');
+            const link = document.getElementById('oauthLink');
+            link.href = url;
+            link.classList.remove('hidden');
+            status.textContent = 'Open the link in your system browser on the vault computer. Return here within five minutes.';
+            while (alive()) {
+                await new Promise(resolve => setTimeout(resolve, 1500));
+                if (!alive()) return;
+                const result = await request('/finish', {flow});
+                if (result.status === 'connected') break;
+                if (result.status !== 'waiting') throw new Error('Sign-in did not finish.');
+            }
+        } else {
+            await request('');
+        }
+        if (!alive()) return;
+        document.getElementById('acctPass').value = '';
+        if (!provider) {
+            document.getElementById('acctIdle').checked = false;
+            document.getElementById('acctIdleStatus').textContent = 'Monitoring disabled.';
+        }
+        completed = true;
+        reflectMailAuth(provider);
+        document.getElementById('acctIdle').disabled = false;
+        status.textContent = provider ? 'Mailbox verified. To send with OAuth, choose IMAP authentication on the SMTP tab.' : 'Disconnected. Enter a new password or sign in again.';
+        await renderAccountList();
+    } catch (error) {
+        if (alive() && !isAbortError(error)) status.textContent = error.message;
+    } finally {
+        state.oauthFlow = null;
+        state.oauthPending = false;
+        if (alive()) {
+            if (!completed) inputs.forEach((node, i) => { node.disabled = previous[i]; });
+            clearOAuthLink();
+        }
+    }
+}
+
 function populateAccountForm(acct) {
     if (isCaptureAccount(acct)) throw new Error('SMTP test accounts do not use IMAP settings.');
     if (!acct) requireOwner();
@@ -160,6 +245,16 @@ function populateAccountForm(acct) {
         const input = document.getElementById(id); input.disabled = isDelegatedClient();
         input.closest('label').classList.toggle('hidden', isDelegatedClient());
     }
+    const idle = document.getElementById('acctIdle');
+    idle.checked = Boolean(acct?.idle_enabled);
+    idle.disabled = isDelegatedClient() || (clientMode !== 'local' && acct?.idle_enabled == null);
+    document.getElementById('acctIdleStatus').textContent = idle.disabled
+        ? 'Open a saved account on an IDLE-enabled server to configure monitoring.'
+        : (acct?.idle_status ? 'Last check: ' + acct.idle_status : '');
+    document.getElementById('oauthStatus').textContent = clientMode === 'local' ? ''
+        : 'Open Ogygia on the vault computer to connect or disconnect OAuth.';
+    clearOAuthLink();
+    reflectMailAuth(acct?.oauth_provider);
     applyClientPermissions();
 }
 
@@ -181,6 +276,7 @@ async function saveAccount(e) {
     const state = accountSettingsState;
     if (!accountSettingsIsCurrent(state) || !state.imapLoaded) return;
     if (String(state.accountId ?? '') !== String(editId)) throw permissionError('Reopen the selected account before saving.');
+    if (state.oauthPending) { state.status.textContent = 'Finish signing in or close the editor first.'; return; }
     if (state.busy) { state.status.textContent = 'Wait for the current settings save to finish.'; return; }
     const alive = () => accountSettingsIsCurrent(state);
     const request = (path, opts) => {
@@ -204,6 +300,8 @@ async function saveAccount(e) {
         sync_folders: document.getElementById('acctSyncFolders').value.trim(),
         mailbox_roles: { archive: document.getElementById('acctArchiveMailbox').value.trim() },
     };
+    const idle = document.getElementById('acctIdle');
+    if (!isDelegatedClient() && !idle.disabled) data.idle_enabled = idle.checked;
     const passVal = document.getElementById('acctPass').value;
     const form = document.getElementById('accountFormWrap');
     const controls = [...form.querySelectorAll('input,select,button,textarea')].map(node => [node,node.disabled]);
@@ -237,6 +335,11 @@ async function saveAccount(e) {
         if (!alive()) return;
         document.getElementById('acctPass').value = '';
         accountSettingsSaved(state, 'imap');
+        if ('idle_enabled' in data) {
+            document.getElementById('acctIdleStatus').textContent = data.idle_enabled
+                ? 'Monitoring requested. Reopen settings to check the connection.'
+                : 'Monitoring disabled.';
+        }
         status.textContent = 'IMAP settings saved.';
         await renderAccountList();
         if (alive()) updateAccountSettingsTabs(state);

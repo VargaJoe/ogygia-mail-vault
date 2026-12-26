@@ -506,7 +506,8 @@ class WorkspaceSyncTests(unittest.TestCase):
         engine = SyncEngine(self.vault, io_timeout=15)
         with patch("ogygia.sync.imaplib.IMAP4_SSL") as connect:
             engine._connect(self.vault.get_account(self.account))
-        self.assertEqual(connect.call_args.kwargs, {"timeout": 15.0})
+        self.assertEqual(connect.call_args.kwargs["timeout"], 15.0)
+        self.assertTrue(connect.call_args.kwargs["ssl_context"].check_hostname)
 
 
 if __name__ == "__main__":

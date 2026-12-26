@@ -16,6 +16,12 @@ function resetAccountSettings() {
     accountConnectionTestToken++;
     if (!state) return;
     state.abort.abort();
+    if (state.oauthFlow && state.generation === clientLifecycleGeneration) {
+        api('/oauth/cancel', {method:'POST', body:JSON.stringify({flow:state.oauthFlow})}).catch(() => {});
+    }
+    const link = document.getElementById('oauthLink');
+    link?.removeAttribute('href');
+    link?.classList.add('hidden');
     if (typeof captureSettingsState !== 'undefined' && captureSettingsState?.accountSettings === state) resetCaptureSettings();
     state.imapDisabledControls?.forEach(([node,disabled]) => { node.disabled = disabled; });
     state.imapDisabledControls = null;

@@ -11,6 +11,7 @@ from pathlib import Path
 from .key_admin import validate_principal
 from .outbound_store import check_target, stamp
 from .outbound_transport import SMTPTransport, file_sent
+from .mail_oauth import Credential, smtp_credentials
 from .storage import OgygiaStorage
 from .vault_runtime import vault_runtime
 from .workspace_api import WorkspaceContext
@@ -40,17 +41,17 @@ class OutboundService:
         settings = vault.outbound_settings(account_id)
         if settings.get("auth") == "imap":
             account = vault.get_account(account_id)
-            if account.get("source_kind") == "smtp_capture":
-                raise ValueError("Capture accounts require separate outgoing SMTP authentication.")
-            settings = settings | {"username": account["imap_user"], "password": account["imap_pass"]}
-        return {k: settings.get(k) for k in ("host", "port", "tls", "auth", "username", "password", "timeout")}
+            settings = settings | smtp_credentials(vault, account)
+        return {k: settings.get(k) for k in ("host", "port", "tls", "auth", "username", "password", "timeout", "oauth")}
 
     def _filing_target(self, vault, account_id):
         settings, account = vault.outbound_settings(account_id), vault.get_account(account_id)
         if account.get("source_kind") == "smtp_capture":
             settings = settings | {"sent_enabled": False}
-        return ({k: settings.get(k) for k in ("sent_enabled", "sent_folder", "sent_tls", "timeout")},
-                {k: account.get(k) for k in ("imap_host", "imap_port", "imap_user", "imap_pass", "use_ssl")})
+        target = {k: account.get(k) for k in ("imap_host", "imap_port", "imap_user", "imap_pass", "use_ssl")}
+        if account.get("oauth_provider"):
+            target["oauth"] = Credential.for_account(vault, account)
+        return {k: settings.get(k) for k in ("sent_enabled", "sent_folder", "sent_tls", "timeout")}, target
 
     def recover(self, vault):
         path = str(Path(vault.vault_path).resolve()).casefold()

@@ -29,7 +29,7 @@ accepted DATA gets a random `capture:` UID and independent event ID. This avoids
 IMAP/Message-ID deduplication. Existing account scopes apply to the source.
 Schema v21 adds relay policies and delivery decisions while preserving the
 existing capture data and credentials. Opening an older vault migrates it to
-v21; older Ogygia binaries reject that newer schema. Keep a backup before
+v22 in the alpha.6 development build. Older Ogygia binaries reject that newer schema. Keep a backup before
 switching versions and use disposable vaults
 for the smoke steps below.
 

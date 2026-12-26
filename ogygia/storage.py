@@ -60,7 +60,7 @@ _HAS_SQLCIPHER = True
 # ---------------------------------------------------------------------------
 # SQL schema  (v2 – adds accounts table, account_id FK on emails & folders)
 # ---------------------------------------------------------------------------
-_SCHEMA_VERSION = 21
+_SCHEMA_VERSION = 22
 
 _CREATE_MAILBOX_IDENTITIES_TABLE = """
 CREATE TABLE IF NOT EXISTS mailbox_identities (
@@ -495,6 +495,15 @@ class OgygiaStorage(RelayStorageMixin, CaptureStorageMixin, ArchiveStorageMixin,
             self._local.generation = self._connection_generation
             return conn
 
+    def release_thread_connection(self) -> None:
+        """Release only this worker's connection when its thread exits."""
+        with self._connections_lock:
+            conn = getattr(self._local, "conn", None)
+            self._local.conn = None
+            if conn in self._connections:
+                self._connections.remove(conn)
+                conn.close()
+
     def _open_raw(self, password: str) -> Any:
         """Open a raw connection with a password string."""
         conn = sqlcipher.connect(str(self.vault_path), check_same_thread=False)
@@ -735,8 +744,8 @@ class OgygiaStorage(RelayStorageMixin, CaptureStorageMixin, ArchiveStorageMixin,
             INSERT INTO accounts
                 (name, imap_host, imap_port, imap_user, imap_pass,
                  use_ssl, sync_mark_read, sync_archive, max_messages, enabled,
-                 sync_folders, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 sync_folders, idle_enabled, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 display_name,
@@ -750,6 +759,7 @@ class OgygiaStorage(RelayStorageMixin, CaptureStorageMixin, ArchiveStorageMixin,
                 data.get("max_messages", 200),
                 int(data.get("enabled", True)),
                 str(data.get("sync_folders", "")),
+                int(data.get("idle_enabled", False)),
                 datetime.utcnow().isoformat(),
             ),
         )
@@ -774,9 +784,9 @@ class OgygiaStorage(RelayStorageMixin, CaptureStorageMixin, ArchiveStorageMixin,
         allowed = (
             "name", "imap_host", "imap_port", "imap_user", "imap_pass",
             "use_ssl", "sync_mark_read", "sync_archive", "max_messages", "enabled",
-            "sort_order", "sync_folders",
+            "sort_order", "sync_folders", "idle_enabled",
         )
-        bool_fields = ("use_ssl", "sync_mark_read", "sync_archive", "enabled")
+        bool_fields = ("use_ssl", "sync_mark_read", "sync_archive", "enabled", "idle_enabled")
         for key in allowed:
             if key in data:
                 fields.append(f"{key} = ?")
@@ -791,10 +801,23 @@ class OgygiaStorage(RelayStorageMixin, CaptureStorageMixin, ArchiveStorageMixin,
         if not fields and not mailbox_roles:
             return
         if fields:
+            if "imap_pass" in data:
+                fields.append("auth_revision = auth_revision + 1")
+            # Check and update in one statement, even during concurrent sign-in.
+            guard = []
+            for key in ("imap_host", "imap_port", "imap_user", "use_ssl", "imap_pass"):
+                if key in data:
+                    guard.append(f"{key} = ?")
+                    values.append(data[key])
+            condition = " AND ".join(guard) or "1"
             values.append(account_id)
-            conn.execute(
-                f"UPDATE accounts SET {', '.join(fields)} WHERE id = ?", values
+            changed = conn.execute(
+                f"UPDATE accounts SET {', '.join(fields)} WHERE "
+                f"(oauth_provider = '' OR ({condition})) AND id = ?", values
             )
+            if not changed.rowcount:
+                conn.rollback()
+                raise ValueError("Check the account and disconnect OAuth before changing its credentials.")
         self._save_user_mailbox_roles(conn, account_id, mailbox_roles)
         conn.commit()
 
@@ -808,6 +831,7 @@ class OgygiaStorage(RelayStorageMixin, CaptureStorageMixin, ArchiveStorageMixin,
         conn.execute("DELETE FROM folders WHERE account_id = ?", (account_id,))
         conn.execute("DELETE FROM mailbox_identities WHERE account_id = ?", (account_id,))
         conn.execute("DELETE FROM mailbox_roles WHERE account_id = ?", (account_id,))
+        conn.execute("DELETE FROM mail_oauth WHERE account_id = ?", (account_id,))
         conn.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
         conn.commit()
 
@@ -1902,9 +1926,24 @@ class OgygiaStorage(RelayStorageMixin, CaptureStorageMixin, ArchiveStorageMixin,
         self._init_outbound_schema(conn)
         self._init_capture_schema(conn)
         self._init_relay_schema(conn)
+        self._init_provider_schema(conn)
         conn.execute("UPDATE vault_meta SET value=? WHERE key='schema_version'", (str(_SCHEMA_VERSION),))
         conn.commit()
         logger.info("Schema v%d initialised.", _SCHEMA_VERSION)
+
+    @staticmethod
+    def _init_provider_schema(conn: Any) -> None:
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(accounts)")}
+        for name, definition in (("idle_enabled", "INTEGER NOT NULL DEFAULT 0"),
+                                 ("oauth_provider", "TEXT NOT NULL DEFAULT ''"),
+                                 ("auth_revision", "INTEGER NOT NULL DEFAULT 0")):
+            if name not in columns:
+                conn.execute(f"ALTER TABLE accounts ADD COLUMN {name} {definition}")
+        # Keep bearer credentials outside account projections, including SELECT *.
+        conn.execute("""CREATE TABLE IF NOT EXISTS mail_oauth (
+            account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+            client_id TEXT NOT NULL, access_token TEXT NOT NULL, refresh_token TEXT NOT NULL,
+            expires_at INTEGER NOT NULL)""")
 
     def _maybe_migrate(self, conn: Any) -> None:
         """Run migrations if the vault schema is older than current."""
@@ -1979,6 +2018,7 @@ class OgygiaStorage(RelayStorageMixin, CaptureStorageMixin, ArchiveStorageMixin,
         self._init_outbound_schema(conn)
         self._init_capture_schema(conn)
         self._init_relay_schema(conn)
+        self._init_provider_schema(conn)
         conn.execute("UPDATE vault_meta SET value=? WHERE key='schema_version'", (str(_SCHEMA_VERSION),))
         conn.commit()
 

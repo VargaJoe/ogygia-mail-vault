@@ -44,6 +44,18 @@ function harness(status) {
     return { context, timers, statuses, get: id => context.document.getElementById(id) };
 }
 
+test('a short IDLE import completed between polls refreshes the inbox once', async () => {
+    const ui = harness({in_progress:false, job:{id:'fixture-job', initiator:{type:'idle'}},
+        last_result:{1:{INBOX:2}}});
+    let loads = 0;
+    ui.context.loadEmails = () => loads++;
+    ui.context.resumeSyncIfActive({});
+    await ui.context.pollSync();
+    await ui.context.pollSync();
+    assert.equal(loads, 1);
+    assert.match(ui.statuses[0], /2 new message/);
+});
+
 const warning = {
     warning_code: 'uidvalidity_changed', account_name: '<img src=x>', folder: 'INBOX',
     previous_uidvalidity: 10, uidvalidity: 20,

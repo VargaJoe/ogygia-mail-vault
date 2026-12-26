@@ -50,6 +50,7 @@ function harness(grants = ['read'], scope = [1], handler = () => ({})) {
     const imapSave=make('button');imapSave.type='submit';imapSave.textContent='Save IMAP settings';
     const imapCancel=make('button');imapCancel.type='button';imapCancel.textContent='Cancel';
     formHome.append(get('accountFormWrap')); get('accountFormWrap').append(get('accountFormTitle'), imapForm);
+    for (const id of ['acctIdle','acctIdleStatus','oauthHelp','oauthLink','oauthMode','oauthGmail','oauthOutlook','oauthDisconnect','oauthStatus']) imapForm.append(get(id));
     const policySection = make('div'); policySection.className = 'border-t';
     for (const id of ['acctEditId','acctName','acctHost','acctPort','acctUser','acctPass','acctSsl']) imapForm.append(get(id).closest('label'));
     for (const id of ['acctMarkRead','acctArchive','acctMaxMessages','acctSyncFolders','acctArchiveMailbox']) policySection.append(get(id).closest('label'));
@@ -156,6 +157,47 @@ test('account connection feedback is visible while pending, rejects duplicate ta
     assert.match(ui.get('accountConnectionStatus').textContent, /Testing/);
 });
 
+test('remote owner settings support older servers and leave browser grants on the vault host', async () => {
+    const ui = harness([], null, path => path === '/accounts' ? {accounts:[{id:1,name:'Allowed'}]} : {});
+    ui.run("clientMode='remote'");
+    await ui.context.showAccountForm({id:1,name:'Allowed'});
+    assert.equal(ui.get('acctIdle').disabled, true);
+    assert.equal(ui.get('oauthGmail').classList.contains('hidden'), true);
+    await ui.context.changeMailAuth('gmail');
+    assert.equal(ui.calls.length, 0);
+    await ui.context.saveAccount({preventDefault() {}});
+    assert.equal(ui.calls.find(c => c.path.endsWith('/settings')).body.idle_enabled, undefined);
+    await ui.context.showAccountForm({id:1,name:'Allowed',idle_enabled:false,oauth_provider:'gmail'});
+    assert.equal(ui.get('acctIdle').disabled, false);
+    assert.equal(ui.get('acctPass').disabled, true);
+    assert.equal(ui.get('oauthDisconnect').classList.contains('hidden'), true);
+});
+
+test('the owner can connect OAuth, save IDLE and disconnect without writing token data', async () => {
+    const ui = harness([], null, path => {
+        if (path.endsWith('/oauth/start')) return {url:'https://accounts.google.com/',flow:'fixture'};
+        if (path.endsWith('/oauth/finish')) return {status:'connected'};
+        if (path === '/accounts') return {accounts:[{id:1,name:'Allowed'}]};
+        return {};
+    });
+    ui.run("clientMode='local'");
+    ui.context.setTimeout = fn => setImmediate(fn);
+    await ui.context.showAccountForm({id:1,imap_user:'owner@example.test',imap_host:'imap.gmail.com'});
+    await ui.context.changeMailAuth('gmail');
+    assert.match(ui.get('oauthMode').textContent, /Gmail OAuth connected/);
+    assert.equal(ui.get('acctPass').disabled, true);
+    assert.equal(ui.get('oauthLink').classList.contains('hidden'), true);
+    ui.get('acctIdle').checked = true;
+    await ui.context.saveAccount({preventDefault() {}});
+    const settings = ui.calls.find(call => call.path.endsWith('/settings'));
+    assert.equal(settings.body.idle_enabled, true);
+    assert.equal(settings.body.imap_pass, undefined);
+    await ui.context.changeMailAuth('');
+    assert.equal(ui.get('acctPass').disabled, false);
+    assert.equal(ui.get('acctIdle').checked, false);
+    assert.equal(ui.calls.some(call => call.method === 'DELETE' && call.path.endsWith('/oauth')), true);
+});
+
 test('failed saved account test displays its error inside the form and restores its button', async () => {
     const ui = harness(['manage_accounts'], [1], () => {throw new Error('Fixture offline');});
     ui.context.showAccountForm({id:1,name:'Allowed'});await ui.context.testSavedAccountConnection();
@@ -178,6 +220,7 @@ test('account connection and import policy grants load and save independently', 
         assert.equal(writes[0].path, '/accounts/1/' + (grant === 'manage_accounts' ? 'settings' : 'sync-policy'));
         assert.equal(writes[0].body.sync_mark_read, undefined);
         assert.equal(writes[0].body.sync_archive, undefined);
+        assert.equal(writes[0].body.idle_enabled, undefined);
         assert.equal(ui.calls.some(call => call.path.endsWith('/remote-write')), false);
         assert.equal(ui.calls.some(call => /^\/(messages|labels|folders|views|events)/.test(call.path)), false);
         assert.ok(ui.find('accountSettingsDialog'));assert.equal(ui.get('accountSaveStatus').textContent,'IMAP settings saved.');

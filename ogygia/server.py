@@ -34,7 +34,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from ogygia import __version__
+from ogygia import __version__, oauth_login
 from ogygia.storage import InvalidPasswordError, OgygiaStorage, StorageError, VaultLockedError
 from ogygia.sync import SyncEngine
 from ogygia.vault_runtime import VaultMaintenanceBusy, vault_runtime
@@ -81,6 +81,7 @@ class AccountRequest(BaseModel):
     imap_port: int = 993
     imap_user: str
     imap_pass: str = ""
+    idle_enabled: bool = False
     use_ssl: bool = True
     sync_mark_read: bool = False
     sync_archive: bool = False
@@ -96,6 +97,7 @@ class AccountUpdateRequest(BaseModel):
     imap_port: int | None = None
     imap_user: str | None = None
     imap_pass: str | None = None
+    idle_enabled: bool | None = None
     use_ssl: bool | None = None
     sync_mark_read: bool | None = None
     sync_archive: bool | None = None
@@ -252,6 +254,7 @@ def _cleanup_expired_sessions() -> None:
                 _sync_generation.pop(sid, None)
             from ogygia.sync_jobs import sync_jobs
             sync_jobs.unregister_owner(sid)
+            oauth_login.cancel(sid)
             if vault is not None:
                 vault_runtime.retire(vault)
 
@@ -310,6 +313,7 @@ async def lifespan(app: FastAPI):
     from ogygia.services import background_services
     await run_in_threadpool(background_services.start, _VAULT_DIR)
     yield
+    await run_in_threadpool(oauth_login.cancel)
     await run_in_threadpool(background_services.stop)
     from ogygia.sync_jobs import sync_jobs
     await run_in_threadpool(sync_jobs.shutdown, stop_workers=True, wait=True)
@@ -598,6 +602,7 @@ def _open_vault_session(session_id: str, req: UnlockRequest | CreateVaultRequest
                 _vault_sessions[session_id] = vault
                 _session_last_seen[session_id] = time.time()
             if existing is not None:
+                oauth_login.cancel(session_id)
                 vault_runtime.retire(existing)
             logger.info(
                 "[remote-client] vault_opened vault=%s elapsed_ms=%.1f",
@@ -773,6 +778,7 @@ def lock_vault():
     with vault_runtime.gate("session:" + sid):
         from ogygia.sync_jobs import sync_jobs
         sync_jobs.unregister_owner(sid)
+        oauth_login.cancel(sid)
         with vault_runtime.lock:
             sync_was_running = _sync_in_progress.get(sid, False)
             vault = _vault_sessions.pop(sid, None)
@@ -891,6 +897,61 @@ def delete_account(account_id: int):
         raise HTTPException(409, "Disable the capture mailbox and clear its captured messages instead.")
     vault.delete_account(account_id)
     return StatusResponse(status="ok", message="Account deleted.")
+
+
+class OAuthStart(BaseModel):
+    provider: str
+
+
+class OAuthFinish(BaseModel):
+    flow: str
+
+
+def _oauth_owner(request: Request):
+    origin = request.headers.get("origin")
+    if origin and origin != f"{request.url.scheme}://{request.headers.get('host', '')}":
+        raise HTTPException(403, "Use the vault's own sign-in page.")
+    return _get_session_id(), _get_vault()
+
+
+@app.post("/api/accounts/{account_id}/oauth/start")
+def start_oauth(account_id: int, req: OAuthStart, request: Request):
+    from ogygia.workspace_api import _call
+    sid, vault = _oauth_owner(request)
+    with vault_runtime.gate("session:" + sid):
+        if _get_vault() is not vault:
+            raise HTTPException(403, "Vault session changed.")
+        data = _call(oauth_login.start, sid, vault.get_account(account_id), req.provider)
+        return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/accounts/{account_id}/oauth/finish")
+def finish_oauth(account_id: int, req: OAuthFinish, request: Request):
+    from ogygia.workspace_api import _call
+    sid, vault = _oauth_owner(request)
+    return _call(oauth_login.finish, sid, vault, account_id, req.flow, _get_vault)
+
+
+@app.post("/api/oauth/cancel")
+def cancel_oauth(req: OAuthFinish, request: Request):
+    sid, _ = _oauth_owner(request)
+    with vault_runtime.gate("session:" + sid):
+        oauth_login.cancel(sid, req.flow)
+    return {"status": "cancelled"}
+
+
+@app.delete("/api/accounts/{account_id}/oauth")
+def disconnect_oauth(account_id: int, request: Request):
+    from ogygia.workspace_api import _call
+    from ogygia.local_sync_api import mutation_guard
+    sid, vault = _oauth_owner(request)
+    with vault_runtime.gate("session:" + sid), mutation_guard(vault):
+        account = vault.get_account(account_id)
+        if _get_vault() is not vault or not account or not account.get("oauth_provider"):
+            raise HTTPException(409, "No OAuth connection for this account.")
+        oauth_login.cancel(sid)
+        _call(oauth_login.bind, vault, account)
+    return {"status": "disconnected"}
 
 
 @app.post("/api/accounts/reorder")

@@ -29,6 +29,8 @@ from email.utils import formatdate
 from html.parser import HTMLParser
 from typing import Any
 
+from .mail_oauth import PROVIDERS, OAuthError, OAuthUnavailable, imap_auth, sasl
+
 MAX_RECIPIENTS = 100
 MAX_BODY_BYTES = 1024 * 1024
 MAX_ATTACHMENTS = 10
@@ -476,6 +478,10 @@ def _result(status: str, accepted: list | None = None, refused: dict | None = No
 def _smtp_error(exc: Exception) -> tuple[str, bool]:
     if isinstance(exc, ssl.SSLError):
         return "smtp_tls", False
+    if isinstance(exc, OAuthUnavailable):
+        return "smtp_network", True
+    if isinstance(exc, OAuthError):
+        return "smtp_auth", False
     if isinstance(exc, smtplib.SMTPAuthenticationError):
         return "smtp_auth", 400 <= exc.smtp_code < 500
     if isinstance(exc, smtplib.SMTPNotSupportedError):
@@ -505,12 +511,17 @@ class SMTPTransport:
             self.context = None
         else:
             self.context = _context(tls_context)
+        self.oauth = settings.get("oauth") if self.auth == "imap" else None
         self.username = ""
         self.password = ""
         if self.auth != "none":
             self.username = _text(settings.get("username"), "invalid_smtp_auth", 512)
             self.password = _text(settings.get("password"), "invalid_smtp_auth", 8192)
-            if not self.username or not self.password:
+            if self.oauth:
+                self.oauth.check_smtp(self.host, self.port, self.tls)
+                if self.username != self.oauth.user:
+                    raise ValueError("invalid_smtp_auth")
+            elif not self.username or not self.password:
                 raise ValueError("invalid_smtp_auth")
 
     def _open(self, deadline: float) -> smtplib.SMTP:
@@ -526,7 +537,13 @@ class SMTPTransport:
             if self.tls == "starttls":
                 smtp.starttls(context=_DeadlineContext(self.context, deadline, self.timeout))
                 smtp.ehlo_or_helo_if_needed()
-            if self.auth != "none":
+            if self.oauth:
+                if "XOAUTH2" not in smtp.esmtp_features.get("auth", "").upper().split():
+                    raise smtplib.SMTPNotSupportedError("XOAUTH2 unavailable")
+                code, _ = smtp.auth("XOAUTH2", sasl(self.username, self.oauth.access()))
+                if code != 235:
+                    raise smtplib.SMTPAuthenticationError(code, b"OAuth rejected")
+            elif self.auth != "none":
                 smtp.login(self.username, self.password)
             return smtp
         except Exception:
@@ -600,6 +617,11 @@ class SMTPTransport:
             if data_started:
                 return _result("delivery_unknown", accepted, refused, "smtp_delivery_unknown")
             return _result("failed", accepted, refused, "smtp_tls")
+        except OAuthError as exc:
+            if data_started:
+                return _result("delivery_unknown", accepted, refused, "smtp_delivery_unknown")
+            code, retryable = _smtp_error(exc)
+            return _result("failed", accepted, refused, code, retryable)
         except ValueError:
             if data_started:
                 return _result("delivery_unknown", accepted, refused, "smtp_delivery_unknown")
@@ -663,7 +685,11 @@ def file_sent(account: dict, settings: dict, mime: bytes, message_id: str,
         message_id = _message_id(message_id)
         user = _text(account.get("imap_user"), "invalid_imap_auth", 512)
         password = _text(account.get("imap_pass"), "invalid_imap_auth", 8192)
-        if not user or not password:
+        oauth = account.get("oauth")
+        if oauth:
+            if mode != "ssl" or port != 993 or host != PROVIDERS[oauth.provider].imap or user != oauth.user:
+                raise ValueError("invalid_imap_auth")
+        elif not user or not password:
             raise ValueError("invalid_imap_auth")
         if mode == "loopback":
             host = _loopback_host(host)
@@ -677,7 +703,10 @@ def file_sent(account: dict, settings: dict, mime: bytes, message_id: str,
                 return {"status": "failed", "error_code": "imap_tls_required", "retryable": False}
             imap.starttls(ssl_context=_DeadlineContext(_context(tls_context), deadline, timeout))
         phase = "auth"
-        imap.login(user, password)
+        if oauth:
+            imap_auth(imap, user, oauth.access())
+        else:
+            imap.login(user, password)
         phase = "folder"
         status, _ = imap.select(_mailbox_arg(folder), readonly=True)
         if status != "OK":
@@ -705,6 +734,12 @@ def file_sent(account: dict, settings: dict, mime: bytes, message_id: str,
         if append_started:
             return {"status": "filing_unknown", "error_code": "imap_filing_unknown", "retryable": False}
         return {"status": "failed", "error_code": "imap_tls", "retryable": False}
+    except OAuthError as exc:
+        if append_started:
+            return {"status": "filing_unknown", "error_code": "imap_filing_unknown", "retryable": False}
+        transient = isinstance(exc, OAuthUnavailable)
+        return {"status": "failed", "error_code": "imap_network" if transient else "imap_auth",
+                "retryable": transient}
     except ValueError:
         if append_started:
             return {"status": "filing_unknown", "error_code": "imap_filing_unknown", "retryable": False}
