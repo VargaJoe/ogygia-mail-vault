@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import email
 import email.header
+import email.policy
 import email.utils
 import imaplib
 import logging
@@ -1044,16 +1045,30 @@ class SyncEngine:
 # ---------------------------------------------------------------------------
 
 
-def _decode_header(value: str | None) -> str:
+def _decode_header(value: str | email.header.Header | None) -> str:
     if not value:
         return ""
+    # Unfold text before decode_header strips continuation indentation. For
+    # raw non-ASCII headers the parser returns a Header holding byte chunks.
+    fold = r"\r?\n(?=[ \t])"
+    if isinstance(value, str):
+        value = re.sub(fold, "", value)
     parts: list[str] = []
-    for fragment, charset in email.header.decode_header(value):
+    chunks = email.header.decode_header(value)
+    for fragment, charset in chunks:
         if isinstance(fragment, bytes):
             parts.append(_decode_bytes(fragment, charset))
         else:
             parts.append(fragment)
-    return " ".join(parts)
+    # decode_header already discards whitespace between adjacent encoded words.
+    decoded = "".join(parts)
+    if isinstance(value, email.header.Header):
+        decoded = re.sub(fold, "", decoded)
+        # compat32 returns a single opaque byte chunk for mixed UTF-8/2047
+        # fields. Parse that original text as unstructured display text only.
+        if len(chunks) == 1 and chunks[0][1] == "unknown-8bit" and "=?" in decoded:
+            return str(email.policy.default.header_factory("Subject", decoded))
+    return decoded
 
 
 def _decode_bytes(data: bytes, charset: str | None) -> str:

@@ -16,8 +16,8 @@ def main() -> None:
     connection = sqlcipher.connect(":memory:")
     try:
         version = connection.execute("PRAGMA cipher_version").fetchone()
-        if not version or int(str(version[0]).split(".")[0]) < 4:
-            raise SystemExit("SQLCipher 4 with FTS5 and the trigram tokenizer is required.")
+        if not version:
+            raise SystemExit("SQLCipher 4.22+ with FTS5 and the trigram tokenizer is required.")
         connection.execute("CREATE VIRTUAL TABLE token_probe USING fts5(body)")
         connection.execute("CREATE VIRTUAL TABLE trigram_probe USING fts5(body, tokenize='trigram')")
         connection.execute("INSERT INTO trigram_probe(body) VALUES ('encrypted search probe')")
@@ -26,11 +26,11 @@ def main() -> None:
         ).fetchone()[0]
         if matches != 1:
             raise SystemExit("SQLCipher trigram search did not return the expected result.")
-        print(f"SQLCipher {version[0]}: FTS5 and trigram search verified")
+        print(f"SQLCipher {version[0]}, SQLite {sqlcipher.sqlite_version}: FTS5 and trigram search verified")
     except sqlcipher.DatabaseError as error:
         raise SystemExit(
             "SQLCipher runtime lacks working FTS5/trigram support. "
-            "Use the project's Debian trixie Docker image or an FTS5-enabled SQLCipher 4 build."
+            "Use the project's Debian trixie Docker image or an FTS5-enabled SQLCipher 4.22+ build."
         ) from error
     finally:
         connection.close()

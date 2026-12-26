@@ -78,13 +78,25 @@ Do not use real SMTP delivery for this smoke test. See
 [shared SMTP setup and policy](unified-smtp-accounts.md) for the complete account
 and relay controls.
 
+## Alpha.5 development checks
+
+Use a fresh environment and a disposable copy of a vault. Run
+`python scripts/check_sqlcipher_runtime.py` to verify the loaded engine and search.
+Run `python scripts/check_large_vault.py` separately with 8 GiB of temporary
+free space to check page integrity across the 4 GiB boundary. This creates
+and removes a synthetic file. Use `python scripts/diagnose_sqlcipher_wal.py`
+with a fresh `--output` directory to exercise process termination and recovery.
+
+Alpha.5 decodes incoming headers without inserting spaces between adjacent
+encoded words. Previously indexed subjects are not rewritten.
+
 ## Known limits and reports
 
 This guide covers Windows portable and Docker. Linux desktop and physical
 Android devices require separate testing. Android is a remote client. Preserve
 the application identity and signing key for in-place updates.
 
-Some RFC2047-encoded subjects can display extra spaces at decoded fragment
+In alpha.4, some RFC2047-encoded subjects can display extra spaces at decoded fragment
 boundaries. Stored original EML and relayed Subject headers remain unchanged.
 
 Report the app version, source commit from `build-info.json`, OS/runtime,

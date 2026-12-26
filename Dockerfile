@@ -1,22 +1,12 @@
 # ── Build stage ────────────────────────────────────────────────────────
 FROM python:3.12-slim-trixie AS builder
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        build-essential \
-        libsqlcipher-dev \
-        pkg-config \
-    && rm -rf /var/lib/apt/lists/*
-
 WORKDIR /build
 COPY requirements.txt .
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+RUN pip install --only-binary=sqlcipher3 --no-cache-dir --prefix=/install -r requirements.txt
 
 # ── Runtime stage ─────────────────────────────────────────────────────
 FROM python:3.12-slim-trixie AS runtime
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        libsqlcipher1 \
-    && rm -rf /var/lib/apt/lists/*
 
 # Copy installed packages from builder
 COPY --from=builder /install /usr/local

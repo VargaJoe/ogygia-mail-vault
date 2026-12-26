@@ -1,6 +1,6 @@
 [project]
 name = "ogygia-mail-vault"
-version = "0.2.0a4"
+version = "0.2.0a5"
 description = "A self-hosted, encrypted email client inspired by Calypso 3 and KeePass"
 readme = "README.md"
 license = "LicenseRef-Ogygia-Mail-Vault-2.0"
@@ -12,8 +12,7 @@ authors = [
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.34.0",
-    "pysqlcipher3>=1.2.0; platform_system != 'Windows'",
-    "sqlcipher3>=0.6.2; platform_system == 'Windows'",
+    "sqlcipher3==0.7.0",
     "python-dotenv>=1.0.1",
     "python-multipart>=0.0.20",
     "pydantic>=2.10.0",

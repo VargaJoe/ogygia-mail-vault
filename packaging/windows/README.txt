@@ -1,7 +1,7 @@
 Ogygia Mail Vault - Windows Portable
 ====================================
 
-Alpha 0.2.0-alpha.4: intended for testers, not a stable release.
+Alpha 0.2.0-alpha.5: intended for testers, not a stable release.
 Requires 64-bit Windows 10/11, Microsoft Edge WebView2 Runtime and .NET
 Framework 4.8. Python and SQLCipher are bundled; no Python installation is needed.
 The executable is not Authenticode-signed.

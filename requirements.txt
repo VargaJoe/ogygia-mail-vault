@@ -1,7 +1,6 @@
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
-pysqlcipher3==1.2.0; platform_system != "Windows"
-sqlcipher3==0.6.2; platform_system == "Windows"
+sqlcipher3==0.7.0
 python-dotenv==1.2.2
 python-multipart==0.0.31
 pydantic==2.10.4

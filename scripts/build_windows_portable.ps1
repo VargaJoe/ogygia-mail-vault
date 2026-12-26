@@ -121,7 +121,7 @@ try {
     }
     if ($UnitTestExitCode -ne 0) { throw "Unit tests failed. See $TestLog" }
 
-    & $VenvPython -c "from ogygia.storage import _HAS_SQLCIPHER, sqlcipher; assert _HAS_SQLCIPHER, 'SQLCipher is unavailable'; c=sqlcipher.connect(':memory:'); v=c.execute('PRAGMA cipher_version').fetchone(); c.close(); assert v and v[0], 'SQLCipher engine did not report a version'; print('SQLCipher', v[0])"
+    & $VenvPython scripts/check_sqlcipher_runtime.py
     if ($LASTEXITCODE -ne 0) { throw "SQLCipher validation failed." }
 
     & $VenvPython -m PyInstaller --noconfirm --clean --workpath $PyInstallerWorkDir --distpath (Split-Path -Parent $DistDir) ogygia.spec
