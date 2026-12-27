@@ -6,4 +6,4 @@ Uses SQLCipher for encrypted single-file email storage,
 FastAPI for the web backend, and a portable web UI.
 """
 
-__version__ = "0.2.0a5"
+__version__ = "0.2.0a6"

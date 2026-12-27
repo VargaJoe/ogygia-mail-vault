@@ -27,6 +27,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
+from ogygia.mail_oauth import Credential, OAuthError, OAuthUnavailable, imap_auth
 from ogygia.storage import OgygiaStorage
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,10 @@ class ProviderError(RuntimeError):
 def provider_error(exc: BaseException) -> ProviderError:
     if isinstance(exc, ProviderError):
         return exc
+    if isinstance(exc, OAuthUnavailable):
+        return ProviderError("provider_network", str(exc), True)
+    if isinstance(exc, OAuthError):
+        return ProviderError("provider_auth", str(exc))
     cause = exc
     while cause.__cause__ is not None:
         cause = cause.__cause__
@@ -141,15 +146,26 @@ class SyncEngine:
         logger.info("Connecting to %s:%d …", host, port)
 
         try:
+            oauth = Credential.for_account(self.storage, account) if account.get("oauth_provider") else None
+            if oauth:
+                access = oauth.access()
+                self._check_stop()
             if use_ssl:
-                self._imap = imaplib.IMAP4_SSL(host, port, timeout=self._io_timeout)
+                self._imap = imaplib.IMAP4_SSL(host, port, ssl_context=ssl.create_default_context(),
+                                               timeout=self._io_timeout)
             else:
                 self._imap = imaplib.IMAP4(host, port, timeout=self._io_timeout)
+        except SyncStopped:
+            raise
         except Exception as exc:
             raise provider_error(exc) from exc
 
+        self._check_stop()
         try:
-            self._imap.login(user, password)
+            if oauth:
+                imap_auth(self._imap, user, access)
+            else:
+                self._imap.login(user, password)
             # Some servers advertise additional capabilities only after login.
             try:
                 capability_status, capability_data = self._imap.capability()
@@ -160,15 +176,9 @@ class SyncEngine:
                         self._imap.capabilities = tuple(values)
             except (AttributeError, imaplib.IMAP4.error, TypeError, ValueError):
                 pass
-            logger.info("Logged in as %s", user)
+            logger.info("IMAP login completed for account %s", account.get("id"))
         except Exception as exc:
-            logger.error(
-                "IMAP login failed for account %s (%s @ %s:%s)",
-                account.get("id"),
-                user,
-                host,
-                port,
-            )
+            logger.error("IMAP login failed for account %s", account.get("id"))
             if isinstance(exc, imaplib.IMAP4.error) and not isinstance(exc, imaplib.IMAP4.abort):
                 raise ProviderError("provider_auth", "The provider rejected the account credentials.") from exc
             raise provider_error(exc) from exc
@@ -190,6 +200,9 @@ class SyncEngine:
             try:
                 self._connect(account)
                 return
+            except SyncStopped:
+                self._disconnect()
+                raise
             except Exception as exc:
                 self._disconnect()
                 error = provider_error(exc)

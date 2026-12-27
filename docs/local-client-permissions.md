@@ -4,7 +4,9 @@ The workspace API supports encrypted search, MIME export and optimistic
 local edits. Outbound correspondence adds independent `draft` and `send`
 grants, encrypted drafts, reply/forward and SMTP/outbox. See
 [outbound-correspondence.md](outbound-correspondence.md) for its route, sender,
-crash and validation contracts. OAuth and IMAP IDLE remain future work.
+crash and validation contracts. The owner controls [OAuth sign-in and IMAP IDLE](mail-providers.md).
+Account administrators can check the authentication mode and watch status.
+Tokens, sign-in actions and IDLE configuration are unavailable to API keys.
 
 ## Permission and compatibility contract
 

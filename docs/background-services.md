@@ -10,6 +10,8 @@ Show/Quit actions. A remote client's departure does not stop its server.
 See [desktop choices and platform assessment](desktop-background.md).
 Optional [SMTP test capture](smtp-test-capture.md) uses the same background
 authority and explicit Disable boundary; signing out does not stop reception.
+The same lifecycle governs [opt-in IMAP IDLE monitoring](mail-providers.md)
+independently of the autosync timer.
 
 ## Deployment authority and initial setup
 

@@ -67,7 +67,9 @@ compatibility limits. Linux desktop and Android build instructions are for devel
   amd64/arm64 builds use SQLCipher 4.22.0 with SQLite 3.55.0, FTS5 and trigram.
   Use a fresh environment when upgrading from a system SQLCipher adapter.
   Storage requires SQLCipher 4.22+ and SQLite 3.51.3+ before it opens a vault.
-  The encrypted format stays at SQLCipher compatibility 4 and vault schema 21.
+  The development build uses SQLCipher compatibility 4 and upgrades vaults
+  to schema 22. Make an encrypted backup first. Older builds require the
+  pre-upgrade copy.
 
 ### Install & Run
 
@@ -249,7 +251,7 @@ Manjaro PC needs a separate **x86_64** build. See
 ### Alpha releases and versioning
 
 The Python package and runtime currently use the PEP 440 prerelease version
-`0.2.0a5` for development. The published tester packages remain at `v0.2.0-alpha.4`. Application versions
+`0.2.0a6` for development. The published tester packages remain at `v0.2.0-alpha.4`. Application versions
 and the independently versioned remote API contract (`api_version`) are kept
 separate so compatible clients and servers do not need identical build numbers.
 
@@ -336,6 +338,10 @@ stays paused. See the [Settings and recovery authority matrix](docs/archive-reco
 and [archive formats, limits and resume protocol](docs/archive-portability.md).
 
 IMAP account credentials are stored **inside the encrypted vault** (per-account). Configure them through the web UI after unlocking.
+
+The alpha.6 development build adds [Gmail and Outlook OAuth and IMAP IDLE](docs/mail-providers.md).
+Existing accounts keep password authentication. The owner can connect a mailbox
+through a local browser and opt into background INBOX monitoring per account.
 
 ## Agent Mail Workspace
 

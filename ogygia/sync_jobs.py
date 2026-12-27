@@ -19,6 +19,7 @@ from functools import wraps
 from pathlib import Path
 from typing import Any, Callable
 
+from ogygia.imap_idle import IdleWatcher, idle_accounts, idle_configuration
 from ogygia.storage import OgygiaStorage
 from ogygia.sync import SyncEngine, SyncStopped, provider_error
 from ogygia.vault_runtime import VaultMaintenanceBusy, vault_runtime
@@ -102,6 +103,8 @@ class SyncJobService:
         self._owner_paths: dict[str, str] = {}
         self._owner_tokens: dict[str, object] = {}
         self._services: dict[str, tuple] = {}
+        self._idle: dict[str, dict[int, IdleWatcher]] = {}
+        self._retiring_idle: set[IdleWatcher] = set()
         self._engine_factory = engine_factory
         self._auto_scheduler = auto_scheduler
         self._scheduler_thread: threading.Thread | None = None
@@ -148,7 +151,8 @@ class SyncJobService:
               account_ids: set[int] | None = None, progress_callback=None,
               on_complete=None, run_async: bool = True, retry_of: str | None = None,
               allow_remote_write: bool | None = None, schedule_service: tuple | None = None,
-              schedule_check: Callable | None = None) -> dict[str, Any]:
+              schedule_check: Callable | None = None,
+              idle_scope: dict[int, tuple] | None = None) -> dict[str, Any]:
         with self._lock:
             key = _path(vault)
             if key in self._provider_leases or key in self._maintenance:
@@ -192,7 +196,7 @@ class SyncJobService:
             job["allow_remote_write"] = bool(source.get("type") != "agent" if allow_remote_write is None else allow_remote_write)
             self._save(vault, job)
             self._audit(vault, "sync_started", job)
-            control = {"job": job, "stop": threading.Event(), "thread": None}
+            control = {"job": job, "stop": threading.Event(), "thread": None, "idle_scope": idle_scope}
             control["service"] = schedule_service
             args = (str(vault.vault_path), password, key, control, progress_callback, on_complete)
             schedule_error = None
@@ -200,10 +204,13 @@ class SyncJobService:
                 # SQL preparation may wait for an arbitrarily long time. Check
                 # accounts first, then fresh sidecar grants, without holding the
                 # owner registry lock across either storage operation.
-                enabled = {int(account["id"]) for account in vault.list_accounts() if account.get("enabled", 1)}
+                current = vault.list_accounts()
+                enabled = {int(account["id"]) for account in current if account.get("enabled", 1)}
                 scope = set(requested) if requested is not None else set(selected)
                 if not scope.issubset(enabled):
                     schedule_error = "Scheduled accounts became unavailable before sync could start."
+                if idle_scope and not self._idle_current(current, idle_scope):
+                    schedule_error = "IDLE configuration changed before sync could start."
                 if source.get("type") == "agent":
                     try:
                         live = self.principal_validator(vault, source) if self.principal_validator else None
@@ -226,7 +233,14 @@ class SyncJobService:
                         thread = threading.Thread(target=self._run, args=args, daemon=False,
                                                   name="ogygia-sync-" + job["id"][:8])
                         control["thread"] = thread
-                        thread.start()
+                        try:
+                            thread.start()
+                        except RuntimeError:
+                            # Recover the queued record as interrupted on next
+                            # access. Never retain a worker that cannot be joined.
+                            self._active.pop(key, None)
+                            self._recovered.discard(key)
+                            raise
             if owner_lost or schedule_error is not None:
                 job.update(status="cancelled", finished_at=_stamp(),
                            error="Service disabled before the scheduled sync could start." if owner_lost else schedule_error)
@@ -314,9 +328,12 @@ class SyncJobService:
                         raise SyncStopped("Provider write authority was withdrawn.")
                     engine._allow_remote_write = job["allow_remote_write"] and "remote_write" in set(live.get("permissions", []))
                 if service is not None:
-                    enabled = {a["id"] for a in vault.list_accounts() if a.get("enabled", 1)}
+                    current = vault.list_accounts()
+                    enabled = {a["id"] for a in current if a.get("enabled", 1)}
                     if not set(job["account_ids"]).issubset(enabled):
                         raise SyncStopped("Scheduled account disabled.")
+                    if control["idle_scope"] and not self._idle_current(current, control["idle_scope"]):
+                        raise SyncStopped("IDLE configuration changed.")
             engine._authority_check = authority_check
             authority_check()
             if job["account_id"] is not None:
@@ -332,12 +349,16 @@ class SyncJobService:
         except SyncStopped:
             job["status"] = "cancelled"
         except BaseException as exc:
-            job["status"] = "interrupted" if isinstance(exc, (KeyboardInterrupt, SystemExit)) else "failed"
-            error = provider_error(exc)
-            job["error"] = str(error)
-            job["error_code"] = error.code
-            job["retryable"] = error.retryable
-            logger.warning("Sync job failed (%s).", type(exc).__name__)
+            if isinstance(exc, Exception) and control["stop"].is_set():
+                # A late timeout after a stop must not requeue an IDLE scan.
+                job["status"] = "cancelled"
+            else:
+                job["status"] = "interrupted" if isinstance(exc, (KeyboardInterrupt, SystemExit)) else "failed"
+                error = provider_error(exc)
+                job["error"] = str(error)
+                job["error_code"] = error.code
+                job["retryable"] = error.retryable
+                logger.warning("Sync job failed (%s).", type(exc).__name__)
         finally:
             with self._lock:
                 job["finished_at"] = _stamp()
@@ -397,6 +418,9 @@ class SyncJobService:
             job = self.get(vault, job_id)
             control = self._active.get(_path(vault))
             if control and control["job"]["id"] == job_id:
+                # The worker remains registered through persistence and close.
+                if control["job"]["status"] in TERMINAL:
+                    return copy.deepcopy(control["job"])
                 control["stop"].set()
                 control["job"]["status"] = "stopping"
                 control["job"]["progress"].update(phase="stopping", updated_at=_stamp())
@@ -418,6 +442,7 @@ class SyncJobService:
             if previous and previous[0] != identity:
                 raise SyncBusyError(None)
             self._provider_leases[key] = (identity, previous[1] + 1 if previous else 1)
+            self._stop_idle(key)
         try:
             yield
         finally:
@@ -439,6 +464,7 @@ class SyncJobService:
             if active:
                 raise SyncBusyError(active["job"]["id"])
             self._maintenance.add(key)
+            self._stop_idle(key)
         try:
             yield
         finally:
@@ -452,6 +478,10 @@ class SyncJobService:
             raise ValueError("Sync job was not found in this scope.")
         if previous["status"] not in TERMINAL:
             raise ValueError("Active sync jobs cannot be retried.")
+        # A retry changes the initiator. Preserve a read-only scan through
+        # the entire chain, even if a later caller has provider write access.
+        if previous["initiator"].get("type") == "idle" or previous.get("allow_remote_write") is False:
+            kwargs["allow_remote_write"] = False
         return self.start(vault, initiator, account_id=previous["account_id"],
                           account_ids=set(previous["account_ids"]), folders=previous["folders"],
                           retry_of=job_id, **kwargs)
@@ -547,7 +577,9 @@ class SyncJobService:
     def register_service(self, vault: OgygiaStorage, *, validator=None) -> None:
         """Register a service-owned handle, never an interactive owner session."""
         with self._owner_lock:
-            self._services[_path(vault)] = (vault, object(), validator)
+            key = _path(vault)
+            self._stop_idle(key)
+            self._services[key] = (vault, object(), validator)
             self._shutdown.clear()
             if self._auto_scheduler and (self._scheduler_thread is None or not self._scheduler_thread.is_alive()):
                 self._scheduler_thread = threading.Thread(target=self._schedule_loop, daemon=True, name="ogygia-autosync")
@@ -555,7 +587,10 @@ class SyncJobService:
 
     def unregister_service(self, vault):
         with self._owner_lock:
-            self._services.pop(_path(vault), None)
+            key = _path(vault)
+            if self._services.get(key, (None,))[0] is vault:
+                self._services.pop(key)
+                self._stop_idle(key)
 
     def service_snapshots(self, vault=None):
         with self._owner_lock:
@@ -568,39 +603,125 @@ class SyncJobService:
         with self._owner_lock:
             current = self._services.get(key)
             valid = current is not None and current[0] is vault and current[1] is token and vault.is_open
-        return valid and (validator is None or validator())
+        if not valid or validator is None:
+            return valid
+        try:
+            return bool(validator())
+        except Exception as exc:
+            # A failed check must also retire this service's listeners without
+            # terminating scheduling for the other vaults.
+            logger.warning("Background service validation failed (%s).", type(exc).__name__)
+            return False
+
+    def idle_status(self, vault: OgygiaStorage) -> dict[str, str]:
+        with self._owner_lock:
+            return {str(account_id): watcher.state
+                    for account_id, watcher in self._idle.get(_path(vault), {}).items()}
+
+    def _stop_idle(self, key):
+        with self._owner_lock:
+            for watcher in self._idle.pop(key, {}).values():
+                watcher.stop()
+                self._retiring_idle.add(watcher)
+
+    @staticmethod
+    def _idle_current(accounts, scope):
+        return {a["id"]: idle_configuration(a) for a in accounts if a["id"] in scope} == scope
+
+    @contextmanager
+    def _idle_connection(self, watcher):
+        vault = watcher.service[1]
+        with _storage_lease(vault):
+            try:
+                account = vault.get_account(watcher.account_id)
+                if (watcher.stopped.is_set() or not self.service_active(watcher.service)
+                        or idle_configuration(account) != watcher.configuration):
+                    watcher.stopped.set()
+                    account = None
+                yield account
+            finally:
+                vault.release_thread_connection()
+
+    def _idle_tick(self, service):
+        key, vault, token, _ = service
+        desired = idle_accounts(vault)
+        with self._owner_lock:
+            if key not in self._services or self._services[key][1] is not token:
+                return []
+            listeners = self._idle.setdefault(key, {})
+            for account_id, watcher in list(listeners.items()):
+                if watcher.stopped.is_set() or desired.get(account_id) != watcher.configuration:
+                    watcher.stop()
+                    self._retiring_idle.add(listeners.pop(account_id))
+            for account_id, config in desired.items():
+                if account_id not in listeners:
+                    watcher = IdleWatcher(service, account_id, config, self._idle_connection)
+                    watcher.start()
+                    listeners[account_id] = watcher
+            pending = [w for w in listeners.values()
+                       if w.pending.is_set() and time.monotonic() >= w.next_dispatch]
+        if not pending or key in self._active:
+            return []
+        # Clear before acceptance so notifications during a scan stay queued.
+        for watcher in pending:
+            watcher.pending.clear()
+        scope = {w.account_id: w.configuration for w in pending}
+
+        def finish(job):
+            # A batch may have succeeded on some accounts and failed on
+            # others. A whole-worker network failure has no account detail.
+            retry = {warning.get("account_id") for warning in job["warnings"] if warning.get("retryable")}
+            if not retry and job.get("retryable"):
+                retry = set(scope)
+            for watcher in pending:
+                watcher.scan_finished(job["status"] == "failed" and watcher.account_id in retry)
+
+        try:
+            job = self.start(vault, {"type": "idle", "id": "inbox"}, account_ids=set(scope), folders=["INBOX"],
+                             allow_remote_write=False, schedule_service=service, idle_scope=scope,
+                             on_complete=finish)
+        except Exception:
+            for watcher in pending:
+                watcher.pending.set()
+            raise
+        for watcher in pending:
+            watcher.next_dispatch = time.monotonic() + 5
+        return [job]
 
     def scheduler_tick(self, now: float | None = None) -> list[dict[str, Any]]:
         now = time.time() if now is None else now
         started = []
         with self._lock:
-            visited: set[str] = set()
-            for service_state in self.service_snapshots():
-                service_id, vault, _token, _validator = service_state
-                key = _path(vault)
-                if not vault.is_open or key in visited or key in self._maintenance:
+            services = self.service_snapshots()
+            with self._owner_lock:
+                self._retiring_idle = {w for w in self._retiring_idle if w.is_alive()}
+                for key in self._idle.keys() - {snapshot[0] for snapshot in services}:
+                    self._stop_idle(key)
+            for service_state in services:
+                key, vault, _token, _validator = service_state
+                if not vault.is_open or key in self._maintenance or key in self._provider_leases:
                     continue
-                visited.add(key)
                 try:
                     with _storage_lease(vault):
                         settings = self._schedule(vault)
                         if not self.service_active(service_state):
                             continue
-                        started.extend(self._delegated_tick(vault, now))
-                        due = settings.get("next_run_at")
-                        if not settings["enabled"] or due and datetime.fromisoformat(due).timestamp() > now:
-                            continue
-                        if key in self._active:
-                            # Keep the due run pending until the current worker releases the vault.
-                            continue
-                        job = self.start(vault, {"type": "scheduler", "id": service_id},
-                                         account_ids=set(settings["account_ids"]) if settings["account_ids"] is not None else None,
-                                         folders=settings["folders"], schedule_service=service_state,
-                                         schedule_check=lambda: self._schedule(vault) == settings)
-                        settings.update(last_run_at=_stamp(now), next_run_at=_stamp(now + settings["interval_seconds"]),
-                                        last_job_id=job["id"])
-                        self._save_schedule(vault, settings)
-                        started.append(job)
+                        try:
+                            started.extend(self._delegated_tick(vault, now))
+                            due = settings.get("next_run_at")
+                            # Leave a due run pending until the active worker releases the vault.
+                            if (settings["enabled"] and key not in self._active
+                                    and (not due or datetime.fromisoformat(due).timestamp() <= now)):
+                                job = self.start(vault, {"type": "scheduler", "id": key},
+                                                 account_ids=set(settings["account_ids"]) if settings["account_ids"] is not None else None,
+                                                 folders=settings["folders"], schedule_service=service_state,
+                                                 schedule_check=lambda: self._schedule(vault) == settings)
+                                settings.update(last_run_at=_stamp(now), next_run_at=_stamp(now + settings["interval_seconds"]),
+                                                last_job_id=job["id"])
+                                self._save_schedule(vault, settings)
+                                started.append(job)
+                        finally:
+                            started.extend(self._idle_tick(service_state))
                 except Exception as exc:
                     logger.warning("Autosync tick skipped (%s).", type(exc).__name__)
         return started
@@ -622,6 +743,9 @@ class SyncJobService:
             self._owner_paths.clear()
             self._owner_tokens.clear()
             self._services.clear()
+            for key in list(self._idle):
+                self._stop_idle(key)
+            listeners = list(self._retiring_idle)
         if stop_workers:
             with self._lock:
                 for control in self._active.values():
@@ -632,6 +756,11 @@ class SyncJobService:
             scheduler = self._scheduler_thread
             if scheduler is not None and scheduler is not threading.current_thread():
                 scheduler.join()
+            for listener in listeners:
+                if listener is not threading.current_thread():
+                    listener.join()
+            with self._owner_lock:
+                self._retiring_idle.difference_update(listeners)
             with self._lock:
                 if stop_workers:
                     for control in self._active.values():

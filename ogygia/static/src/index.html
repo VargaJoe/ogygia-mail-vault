@@ -648,6 +648,19 @@
                         Use SSL/TLS
                     </label>
 
+                    <div data-owner-only class="space-y-2 text-xs text-gray-400">
+                        <p id="oauthMode" class="font-semibold text-gray-200"></p>
+                        <p id="oauthHelp">For OAuth, save the full email address with SSL/TLS on port 993 and imap.gmail.com or outlook.office365.com. A new account can start with a blank password.</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" class="px-3 py-2 bg-gray-800 text-vault-300 rounded" id="oauthGmail" onclick="changeMailAuth('gmail')">Sign in with Gmail</button>
+                            <button type="button" class="px-3 py-2 bg-gray-800 text-vault-300 rounded" id="oauthOutlook" onclick="changeMailAuth('outlook')">Sign in with Outlook</button>
+                            <button type="button" class="hidden px-3 py-2 text-red-400 rounded" id="oauthDisconnect" onclick="changeMailAuth('')">Disconnect OAuth</button>
+                        </div>
+                        <a id="oauthLink" target="_blank" rel="noopener noreferrer" class="hidden underline text-vault-300">Continue in browser</a>
+                        <p id="oauthStatus" role="status"></p>
+                        <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="acctIdle">Watch INBOX with IMAP IDLE</label>
+                        <p>Requires background services. Imports new mail without changing server flags. <span id="acctIdleStatus"></span></p>
+                    </div>
                     <div class="border-t border-gray-700 pt-3 mt-3">
                         <h5 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Sync Settings</h5>
                         <div class="mb-3">

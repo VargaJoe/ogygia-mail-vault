@@ -58,6 +58,9 @@ class AccountSettings(BaseModel):
     use_ssl: bool
     enabled: bool
     credential_configured: bool
+    oauth_provider: str = ""
+    idle_enabled: bool = False
+    idle_status: str = "disabled"
     remote_write_enabled: bool = False
 
 
@@ -70,6 +73,7 @@ class AccountSettingsUpdate(StrictModel):
     use_ssl: bool | None = None
     enabled: bool | None = None
     owner_rebind_credentials: bool = False
+    idle_enabled: bool | None = None
 
     @model_validator(mode="after")
     def clean(self):
@@ -251,12 +255,18 @@ def account(ctx: WorkspaceContext, account_id: int) -> dict:
 def settings(ctx: WorkspaceContext, account_id: int) -> dict:
     value = account(ctx, account_id)
     return {**{name: value[name] for name in ("id", "name", "imap_host", "imap_port", "imap_user", "use_ssl", "enabled")},
-            "credential_configured": bool(value.get("imap_pass")),
+            "credential_configured": bool(value.get("imap_pass") or value.get("oauth_provider")),
+            "oauth_provider": value.get("oauth_provider", ""),
+            "idle_enabled": bool(value.get("idle_enabled")),
+            "idle_status": (sync_jobs.idle_status(ctx.vault).get(str(account_id), "paused")
+                            if value.get("idle_enabled") else "disabled"),
             "remote_write_enabled": remote_write_enabled(ctx.vault, account_id)}
 
 
 def update_settings(ctx: WorkspaceContext, account_id: int, req: AccountSettingsUpdate) -> dict:
     current = account(ctx, account_id)
+    if req.idle_enabled is not None and ctx.initiator.get("type") != "owner":
+        fail("owner_required", "Only the owner can change IDLE monitoring.", 403)
     if req.owner_rebind_credentials and ctx.initiator.get("type") != "owner":
         fail("owner_required", "Only the owner can rebind existing credentials.", 403)
     data = req.model_dump(exclude_none=True, exclude={"owner_rebind_credentials"})
@@ -267,6 +277,8 @@ def update_settings(ctx: WorkspaceContext, account_id: int, req: AccountSettings
         data["imap_pass"] = password
     changed = any(name in data and data[name] != current[name]
                   for name in ("imap_host", "imap_port", "imap_user", "use_ssl"))
+    if current.get("oauth_provider") and (changed or req.imap_pass is not None):
+        fail("oauth_connected", "Disconnect OAuth before changing the provider or password.", 409)
     if changed and not data.get("imap_pass") and not req.owner_rebind_credentials:
         fail("fresh_credentials_required", "Provider changes require replacement credentials or explicit owner rebinding.", 409)
     ctx.vault.update_account(account_id, data)

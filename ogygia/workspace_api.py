@@ -316,7 +316,7 @@ class JobRequest(BaseModel):
 
 
 class JobInitiator(BaseModel):
-    type: Literal["owner", "agent", "scheduler"]
+    type: Literal["owner", "agent", "scheduler", "idle"]
     id: str
     name: str | None = None
 
